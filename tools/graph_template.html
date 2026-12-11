@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Knowledge Graph</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #1e1e24; color: #cfd3dc;
+    font: 13px -apple-system, "Segoe UI", system-ui, sans-serif; overflow: hidden; }
+  canvas { display: block; touch-action: none; cursor: grab; }
+  .panel { position: fixed; background: rgba(36,36,44,.94); border: 1px solid #3a3a46;
+    border-radius: 8px; padding: 10px 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.35); }
+  #controls { top: 12px; left: 12px; width: 220px; max-height: calc(100% - 24px); overflow-y: auto; }
+  #details { top: 12px; right: 12px; width: 340px; max-height: calc(100% - 70px); overflow-y: auto; display: none; }
+  .lk { cursor: pointer; padding: 1px 0; }
+  .lk:hover { color: #fff; }
+  .sec { margin-top: 8px; color: #8b90a0; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+  .up { color: #5ec2ff; } .down { color: #ffb454; } .muted { color: #8b90a0; }
+  .snip { color: #aab0c0; margin: 4px 0; }
+  #stats { bottom: 12px; right: 12px; color: #8b90a0; }
+  h4 { margin: 10px 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: #8b90a0; }
+  h4:first-child { margin-top: 0; }
+  input[type=text] { width: 100%; box-sizing: border-box; background: #15151a; color: #cfd3dc;
+    border: 1px solid #3a3a46; border-radius: 5px; padding: 5px 7px; }
+  label { display: block; margin: 3px 0; cursor: pointer; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+  button { background: #2f2f3b; color: #cfd3dc; border: 1px solid #3a3a46; border-radius: 5px;
+    padding: 4px 8px; margin-top: 8px; cursor: pointer; }
+  button:hover { background: #3a3a48; }
+  #details b { color: #fff; }
+  #details div { margin: 2px 0; word-break: break-all; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div class="panel" id="controls">
+  <h4>Search</h4>
+  <input type="text" id="search" placeholder="BR-01, fsd, todo.py ...">
+  <h4>Applications</h4>
+  <div id="appToggles"></div>
+  <h4>Links</h4>
+  <div id="edgeToggles"></div>
+  <h4>Legend</h4>
+  <div id="legend"></div>
+  <h4>Selected node</h4>
+  <div class="muted">Click a node: <span class="up">blue ring</span> = upstream, <span class="down">orange ring</span> = downstream. Dashed lines = inferred.</div>
+  <button id="reheat">Re-shuffle</button>
+  <button id="fit">Fit view</button>
+  <button id="zoomIn">Zoom +</button>
+  <button id="zoomOut">Zoom -</button>
+</div>
+
+<div class="panel" id="details"></div>
+<div class="panel" id="stats"></div>
+
+<script>
+const DATA = __GRAPH_DATA__;
+
+const COLORS = {
+  application: "#f5c542", brd: "#4f9cf9", fsd: "#9b7cf0", tsd: "#2ec4b6",
+  code: "#ff9f43", "unit-test": "#6bd16b", "unit-review": "#ef5d6c", rtm: "#b08968"
+};
+const PREFIX_TYPE = { BR: "brd", FR: "fsd", TC: "tsd", TST: "unit-test", REV: "unit-review" };
+const EDGE_TYPES = ["defines", "traces_to", "derives_from", "belongs_to", "references", "imports"];
+const EDGE_STRENGTH = { defines: 0.9, traces_to: 0.8, derives_from: 0.6, belongs_to: 0.25, references: 0.15, imports: 0.5 };
+const EDGE_LENGTH = { defines: 75, traces_to: 85, derives_from: 140, belongs_to: 180, references: 160, imports: 70 };
+const enabled = { defines: true, traces_to: true, derives_from: true, belongs_to: true, references: false, imports: false };
+let showInferred = false;  // inferred links are about half of all edges; hidden by default to keep the canvas readable
+// Artifact chain used for the upstream / downstream trace (same rule as tools/kg.py).
+const STAGE = { brd: 0, fsd: 1, tsd: 2, code: 3, "unit-test": 4, "unit-review": 5 };
+const REGISTERS = new Set(["ASM", "OQ", "DEC", "RF", "BUG"]);
+const famOf = l => (l.match(/^[A-Z]+/) || [""])[0];
+
+// ---------- model ----------
+const nodes = DATA.nodes.map((n, i) => {
+  const a = (i / DATA.nodes.length) * Math.PI * 2, r = 40 + Math.random() * 120;
+  const type = n.kind === "application" ? "application"
+             : n.kind === "document" ? n.type
+             : (n.type || PREFIX_TYPE[n.label.split("-")[0]]);
+  return Object.assign({}, n, { type, x: Math.cos(a) * r, y: Math.sin(a) * r, vx: 0, vy: 0, deg: 0, fixed: false });
+});
+const byId = new Map(nodes.map(n => [n.id, n]));
+const edges = DATA.edges.map(e => ({ s: byId.get(e.from), t: byId.get(e.to), type: e.type, prov: e.prov || "declared", conf: e.conf }))
+                        .filter(e => e.s && e.t);
+edges.forEach(e => { e.s.deg++; e.t.deg++; });
+nodes.forEach(n => {
+  n.r_screen = n.kind === "application" ? 6.5 : n.kind === "document" ? 4.2 : 2.5;
+  n.r_screen += Math.sqrt(n.deg) * 0.22;
+});
+const neighbors = new Map(nodes.map(n => [n.id, new Set()]));
+edges.forEach(e => { neighbors.get(e.s.id).add(e.t.id); neighbors.get(e.t.id).add(e.s.id); });
+
+// ---------- trace (upstream / downstream along the artifact chain) ----------
+const stageOf = n => n.kind === "item" ? (REGISTERS.has(famOf(n.label)) ? null : (STAGE[n.type] ?? null))
+                   : n.kind === "document" ? (STAGE[n.type] ?? null) : null;
+const itemAdj = new Map(nodes.map(n => [n.id, []]));
+const importsOut = new Map(nodes.map(n => [n.id, []])), importsIn = new Map(nodes.map(n => [n.id, []]));
+edges.forEach(e => {
+  if (e.type === "traces_to") { itemAdj.get(e.s.id).push(e.t); itemAdj.get(e.t.id).push(e.s); }
+  if (e.type === "imports") { importsOut.get(e.s.id).push(e.t); importsIn.get(e.t.id).push(e.s); }
+});
+function walk(start, dir, depth) {
+  const seen = new Map([[start.id, 0]]); let frontier = [start];
+  for (let d = 1; d <= depth; d++) {
+    const nxt = [];
+    frontier.forEach(u => {
+      const su = stageOf(u);
+      itemAdj.get(u.id).forEach(v => {
+        const sv = stageOf(v);
+        if (seen.has(v.id) || sv === null || su === null || (sv - su) * dir <= 0) return;
+        seen.set(v.id, d); nxt.push(v);
+      });
+    });
+    frontier = nxt;
+  }
+  seen.delete(start.id); return seen;
+}
+function walkImports(start, adj, depth) {
+  const seen = new Map([[start.id, 0]]); let frontier = [start];
+  for (let d = 1; d <= depth; d++) {
+    const nxt = [];
+    frontier.forEach(u => adj.get(u.id).forEach(v => { if (!seen.has(v.id)) { seen.set(v.id, d); nxt.push(v); } }));
+    frontier = nxt;
+  }
+  seen.delete(start.id); return seen;
+}
+function buildTrace(n) {
+  let up, down;
+  if (n.kind === "item" && stageOf(n) !== null) { up = walk(n, -1, 3); down = walk(n, 1, 3); }
+  else if (n.kind === "document" && n.type === "code") { up = walkImports(n, importsOut, 1); down = walkImports(n, importsIn, 2); }
+  else return null;
+  const set = new Set([n.id, ...up.keys(), ...down.keys()]);
+  return { root: n, up, down, set };
+}
+let trace = null;
+
+// ---------- filters & visible helpers ----------
+const nodeEnabled = {};
+Object.keys(COLORS).forEach(t => { nodeEnabled[t] = true; });
+
+const apps = Array.from(new Set(DATA.nodes.map(n => n.app).filter(Boolean)));
+const appEnabled = {};
+apps.forEach(a => { appEnabled[a] = true; });
+
+const isNodeAppVisible = n => {
+  if (n.kind === "application") return appEnabled[n.id] !== false;
+  return !n.app || appEnabled[n.app] !== false;
+};
+
+const visibleNodes = () => nodes.filter(n => nodeEnabled[n.type] && isNodeAppVisible(n));
+const visibleEdges = () => edges.filter(e => enabled[e.type] && (showInferred || e.prov !== "inferred") &&
+                                           nodeEnabled[e.s.type] && nodeEnabled[e.t.type] &&
+                                           isNodeAppVisible(e.s) && isNodeAppVisible(e.t));
+
+// ---------- canvas / view ----------
+const canvas = document.getElementById("c"), ctx = canvas.getContext("2d");
+let W, H, dpr, view = { k: 1, x: 0, y: 0 };
+function resize() {
+  dpr = window.devicePixelRatio || 1; W = innerWidth; H = innerHeight;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  canvas.style.width = W + "px"; canvas.style.height = H + "px";
+}
+addEventListener("resize", resize); resize();
+view.x = W / 2; view.y = H / 2;
+const toWorld = (sx, sy) => ({ x: (sx - view.x) / view.k, y: (sy - view.y) / view.k });
+
+// ---------- physics ----------
+let alpha = 1;
+function tick() {
+  if (alpha < 0.003) return;
+  const vn = visibleNodes();
+  const ve = visibleEdges();
+  for (let i = 0; i < vn.length; i++) {
+    const a = vn[i];
+    for (let j = i + 1; j < vn.length; j++) {
+      const b = vn[j];
+      let dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy;
+      if (d2 < 25) { dx = Math.random() - .5; dy = Math.random() - .5; d2 = 25; }
+      const d = Math.sqrt(d2);
+      // Increase repulsive force (spread) while maintaining capping stability
+      let f = (2200 * alpha) / (d2 * (vn.length * 0.015));
+      if (f > 10) f = 10; // Cap maximum repulsive force to prevent explosions
+      const fx = (dx / d) * f, fy = (dy / d) * f;
+      a.vx -= fx; a.vy -= fy; b.vx += fx; b.vy += fy;
+    }
+  }
+  for (const e of ve) {
+    const dx = e.t.x - e.s.x, dy = e.t.y - e.s.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
+    let f = ((d - EDGE_LENGTH[e.type]) / d) * EDGE_STRENGTH[e.type] * 0.25 * alpha * 4;
+    if (f > 10) f = 10; else if (f < -10) f = -10; // Cap spring forces
+    const fx = dx * f, fy = dy * f;
+    e.s.vx += fx; e.s.vy += fy; e.t.vx -= fx; e.t.vy -= fy;
+  }
+  for (const n of vn) {
+    // Weaker gravity to allow nodes to spread out more widely
+    n.vx -= n.x * 0.0035 * alpha; n.vy -= n.y * 0.0035 * alpha;
+    if (n.fixed) { n.vx = n.vy = 0; continue; }
+    // Cap node speed per tick to prevent teleporting to outer space / NaN
+    const speed = Math.sqrt(n.vx * n.vx + n.vy * n.vy);
+    if (speed > 15) {
+      n.vx = (n.vx / speed) * 15;
+      n.vy = (n.vy / speed) * 15;
+    }
+    n.vx *= 0.6; n.vy *= 0.6;
+    n.x += n.vx; n.y += n.vy;
+  }
+  alpha *= 0.985;
+}
+const reheat = (a = 0.6) => { alpha = Math.max(alpha, a); };
+function settle(ticks = 150) {
+  alpha = 0.8;
+  for (let i = 0; i < ticks; i++) {
+    tick();
+  }
+  alpha = 0; // Freeze completely!
+}
+
+// ---------- interaction ----------
+let hover = null, selected = null, dragging = null, panning = null, query = "";
+function pick(sx, sy) {
+  const p = toWorld(sx, sy); let best = null, bd = Infinity;
+  const vn = visibleNodes();
+  for (const n of vn) {
+    const d = Math.hypot(n.x - p.x, n.y - p.y);
+    const r_world = n.r_screen / view.k;
+    if (d < r_world + 4 / view.k && d < bd) { best = n; bd = d; }
+  }
+  return best;
+}
+canvas.addEventListener("pointerdown", ev => {
+  canvas.setPointerCapture(ev.pointerId);
+  const n = pick(ev.clientX, ev.clientY);
+  if (n) { dragging = n; n.fixed = true; selected = n; showDetails(n); reheat(0.4); }
+  else { panning = { sx: ev.clientX, sy: ev.clientY, vx: view.x, vy: view.y }; selected = null; showDetails(null); canvas.style.cursor = "grabbing"; }
+});
+canvas.addEventListener("pointermove", ev => {
+  if (dragging) { const p = toWorld(ev.clientX, ev.clientY); dragging.x = p.x; dragging.y = p.y; reheat(0.3); }
+  else if (panning) { view.x = panning.vx + ev.clientX - panning.sx; view.y = panning.vy + ev.clientY - panning.sy; }
+  else { hover = pick(ev.clientX, ev.clientY); canvas.style.cursor = hover ? "pointer" : "grab"; }
+});
+canvas.addEventListener("pointerup", () => {
+  if (dragging) {
+    dragging.fixed = false;
+    settle(80); // Settle and freeze immediately when dragging ends!
+  }
+  dragging = null; panning = null; canvas.style.cursor = "grab";
+});
+canvas.addEventListener("wheel", ev => {
+  ev.preventDefault();
+  const f = Math.exp(-ev.deltaY * 0.0015), nk = Math.min(5, Math.max(0.15, view.k * f));
+  const p = toWorld(ev.clientX, ev.clientY);
+  view.k = nk; view.x = ev.clientX - p.x * nk; view.y = ev.clientY - p.y * nk;
+}, { passive: false });
+
+function fit() {
+  const vn = visibleNodes();
+  if (!vn.length) return;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  vn.forEach(n => { x0 = Math.min(x0, n.x); y0 = Math.min(y0, n.y); x1 = Math.max(x1, n.x); y1 = Math.max(y1, n.y); });
+  const k = Math.min(2, 0.85 * Math.min(W / (x1 - x0 + 80), H / (y1 - y0 + 80)));
+  view.k = k; view.x = W / 2 - ((x0 + x1) / 2) * k; view.y = H / 2 - ((y0 + y1) / 2) * k;
+}
+
+// ---------- UI ----------
+const appToggles = document.getElementById("appToggles");
+apps.forEach(a => {
+  const l = document.createElement("label");
+  l.innerHTML = '<input type="checkbox" checked> ' + a;
+  l.firstChild.addEventListener("change", ev => {
+    appEnabled[a] = ev.target.checked;
+    settle(120);
+    fit();
+  });
+  appToggles.appendChild(l);
+});
+
+const toggles = document.getElementById("edgeToggles");
+EDGE_TYPES.forEach(t => {
+  const cnt = edges.filter(e => e.type === t).length;
+  const l = document.createElement("label");
+  l.innerHTML = '<input type="checkbox"' + (enabled[t] ? " checked" : "") + "> " + t + " (" + cnt + ")";
+  l.firstChild.addEventListener("change", ev => { enabled[t] = ev.target.checked; settle(120); });
+  toggles.appendChild(l);
+});
+{
+  const l = document.createElement("label");
+  l.title = "Inferred = derived by a rule (e.g. the artifact chain), not read from a document. Drawn dashed.";
+  l.innerHTML = '<input type="checkbox"> show inferred links';
+  l.firstChild.addEventListener("change", ev => { showInferred = ev.target.checked; settle(120); });
+  toggles.appendChild(l);
+}
+
+const legend = document.getElementById("legend");
+Object.keys(COLORS).forEach(t => {
+  const d = document.createElement("div");
+  d.style.cursor = "pointer";
+  d.style.userSelect = "none";
+  d.style.margin = "4px 0";
+  d.style.display = "flex";
+  d.style.alignItems = "center";
+  
+  const cb = document.createElement("input");
+  cb.type = "checkbox";
+  cb.checked = true;
+  cb.style.marginRight = "6px";
+  cb.style.cursor = "pointer";
+  
+  const dot = document.createElement("span");
+  dot.className = "dot";
+  dot.style.background = COLORS[t];
+  
+  const label = document.createElement("span");
+  label.textContent = t;
+  
+  d.appendChild(cb);
+  d.appendChild(dot);
+  d.appendChild(label);
+  
+  const toggle = () => {
+    cb.checked = !cb.checked;
+    nodeEnabled[t] = cb.checked;
+    settle(120);
+  };
+  cb.addEventListener("change", ev => {
+    nodeEnabled[t] = ev.target.checked;
+    settle(120);
+  });
+  label.addEventListener("click", toggle);
+  dot.addEventListener("click", toggle);
+  
+  legend.appendChild(d);
+});
+
+document.getElementById("search").addEventListener("input", ev => { query = ev.target.value.trim().toLowerCase(); });
+document.getElementById("details").addEventListener("click", ev => {
+  const row = ev.target.closest(".lk");
+  const n = row && byId.get(row.dataset.id);
+  if (!n) return;
+  selected = n; showDetails(n);
+  view.x = W / 2 - n.x * view.k; view.y = H / 2 - n.y * view.k;
+});
+document.getElementById("reheat").addEventListener("click", () => {
+  const vn = visibleNodes();
+  vn.forEach(n => { n.x += (Math.random() - .5) * 200; n.y += (Math.random() - .5) * 200; });
+  settle(200);
+  fit();
+});
+document.getElementById("fit").addEventListener("click", fit);
+
+document.getElementById("zoomIn").addEventListener("click", () => {
+  const factor = 1.3, nk = Math.min(5, view.k * factor);
+  const p = { x: W / 2, y: H / 2 };
+  const wp = toWorld(p.x, p.y);
+  view.k = nk; view.x = p.x - wp.x * nk; view.y = p.y - wp.y * nk;
+});
+document.getElementById("zoomOut").addEventListener("click", () => {
+  const factor = 1 / 1.3, nk = Math.max(0.15, view.k * factor);
+  const p = { x: W / 2, y: H / 2 };
+  const wp = toWorld(p.x, p.y);
+  view.k = nk; view.x = p.x - wp.x * nk; view.y = p.y - wp.y * nk;
+});
+
+const detailsEl = document.getElementById("details");
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function groupRows(map, cls, arrow) {
+  const by = {};
+  map.forEach((d, id) => { const m = byId.get(id); (by[m.type] = by[m.type] || []).push(m); });
+  return Object.keys(by).sort((a, b) => (STAGE[a] ?? 9) - (STAGE[b] ?? 9)).map(t =>
+    "<div class='" + cls + "'>" + arrow + " " + esc(t) + " (" + by[t].length + ")</div>" +
+    by[t].slice(0, 10).map(m => "<div class='lk' data-id='" + esc(m.id) + "'>&nbsp;&nbsp;" + esc(m.label) + "</div>").join("") +
+    (by[t].length > 10 ? "<div class='muted'>&nbsp;&nbsp;+" + (by[t].length - 10) + " more</div>" : "")).join("");
+}
+function showDetails(n) {
+  trace = n ? buildTrace(n) : null;
+  if (!n) { detailsEl.style.display = "none"; return; }
+  const links = edges.filter(e => e.s === n || e.t === n);
+  let html = "<div><b>" + esc(n.label) + "</b></div>" +
+    "<div class='muted'>" + esc(n.kind) + (n.type ? " / " + esc(n.type) : "") + (n.app ? " &middot; " + esc(n.app) : "") + "</div>" +
+    (n.src || n.path ? "<div class='muted'>" + esc(n.src || n.path) + "</div>" : "") +
+    (n.snippet ? "<div class='snip'>" + esc(n.snippet) + "</div>" : "") +
+    (n.symbols ? "<div class='muted'>exports: " + esc(n.symbols.slice(0, 12).join(", ")) + "</div>" : "");
+  if (trace) {
+    const isCode = n.kind === "document";
+    html += "<div class='sec'>" + (isCode ? "Uses (imports)" : "Upstream: what it traces back to") + " (" + trace.up.size + ")</div>" +
+            (trace.up.size ? groupRows(trace.up, "up", "&uarr;") : "<div class='muted'>none</div>") +
+            "<div class='sec'>" + (isCode ? "Imported by (2 levels)" : "Downstream: what follows from it") + " (" + trace.down.size + ")</div>" +
+            (trace.down.size ? groupRows(trace.down, "down", "&darr;") : "<div class='muted'>none</div>");
+  }
+  const shown = links.filter(e => e.type !== "references" || links.length < 25).slice(0, 40);
+  html += "<div class='sec'>Links (" + links.length + ")</div>" +
+    shown.map(e => { const o = e.s === n ? e.t : e.s;
+      return "<div class='lk' data-id='" + esc(o.id) + "'>" + (e.s === n ? "&rarr; " : "&larr; ") + esc(o.label) +
+        " <span class='muted'>" + esc(e.type) + " &middot; " + esc(e.prov) + (e.conf != null ? " " + e.conf : "") + "</span></div>"; }).join("") +
+    (links.length > shown.length ? "<div class='muted'>+" + (links.length - shown.length) + " more</div>" : "");
+  detailsEl.innerHTML = html;
+  detailsEl.style.display = "block";
+}
+
+function updateStats() {
+  const vn = visibleNodes();
+  const ve = visibleEdges();
+  document.getElementById("stats").textContent =
+    vn.length + " nodes / " + ve.length + " links";
+}
+setInterval(updateStats, 500);
+
+// ---------- render ----------
+function draw() {
+  if (alpha > 0) tick();
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  ctx.save(); ctx.translate(view.x, view.y); ctx.scale(view.k, view.k);
+
+  const vn = visibleNodes();
+  const ve = visibleEdges();
+
+  const tracing = selected && trace && trace.root === selected;
+  const focus = tracing ? selected : (dragging || hover || selected);
+  const match = new Set();
+  if (query) vn.forEach(n => { if ((n.label + " " + n.type + " " + (n.app || "") + " " + (n.snippet || "") + " " + (n.path || "") +
+      " " + (n.symbols || []).join(" ")).toLowerCase().includes(query)) match.add(n.id); });
+  const lit = tracing ? trace.set : (focus ? new Set([focus.id, ...neighbors.get(focus.id)]) : (query ? match : null));
+  const isLit = n => !lit || lit.has(n.id);
+
+  ctx.lineWidth = 0.75 / view.k;
+  for (const e of ve) {
+    if (!enabled[e.type]) continue;
+    const on = !lit || (tracing ? (lit.has(e.s.id) && lit.has(e.t.id) && (e.type === "traces_to" || e.type === "imports"))
+                                : focus ? (e.s === focus || e.t === focus) : (lit.has(e.s.id) && lit.has(e.t.id)));
+    // Fainter unhighlighted lines to avoid hairball effect, vibrant active lines for readability
+    ctx.strokeStyle = on ? (lit ? "rgba(200, 205, 225, 0.85)" : "rgba(150, 155, 175, 0.08)") : "rgba(150, 155, 175, 0.015)";
+    ctx.setLineDash(e.type === "references" || e.prov === "inferred" ? [3 / view.k, 3 / view.k] : []);
+    ctx.beginPath(); ctx.moveTo(e.s.x, e.s.y); ctx.lineTo(e.t.x, e.t.y); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+
+  for (const n of vn) {
+    ctx.globalAlpha = isLit(n) ? 1 : 0.15;
+    ctx.fillStyle = COLORS[n.type] || "#999";
+    const r_world = n.r_screen / view.k;
+    ctx.beginPath(); ctx.arc(n.x, n.y, r_world, 0, Math.PI * 2); ctx.fill();
+    const ring = tracing && n !== selected ? (trace.up.has(n.id) ? "#5ec2ff" : trace.down.has(n.id) ? "#ffb454" : null) : null;
+    if (ring) {
+      ctx.strokeStyle = ring; ctx.lineWidth = 1.6 / view.k;
+      ctx.beginPath(); ctx.arc(n.x, n.y, (n.r_screen + 2) / view.k, 0, Math.PI * 2); ctx.stroke();
+    }
+    if (n === selected || n === focus) {
+      ctx.strokeStyle = "#fff";
+      ctx.lineWidth = 1.5 / view.k;
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, (n.r_screen + 1.5) / view.k, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+  
+  // Custom styled font and Level of Detail (LoD) text drawing
+  ctx.font = "bold " + (11.5 / view.k) + "px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  for (const n of vn) {
+    const isFocusedOrNeighbor = lit && lit.has(n.id);
+    // Level of Detail: Show app always, document on mid-zoom, items on close-zoom, active subgraph always
+    const show = n.kind === "application" ||
+                 (n.kind === "document" && (view.k > (n.type === "code" || n.type === "unit-test" ? 1.3 : 0.55) || isFocusedOrNeighbor)) ||
+                 (n.kind === "item" && (view.k > 1.2 || isFocusedOrNeighbor));
+    if (!show || (tracing && !isFocusedOrNeighbor)) continue;
+    ctx.globalAlpha = isLit(n) ? 0.95 : 0.12;
+    
+    const textOffsetY = (n.r_screen + 5) / view.k;
+    
+    // Shadow outline for perfect text contrast
+    ctx.strokeStyle = "rgba(20, 20, 25, 0.9)";
+    ctx.lineWidth = 3.5 / view.k;
+    ctx.lineJoin = "round";
+    ctx.strokeText(n.label, n.x, n.y + textOffsetY);
+    
+    // Text fill with color coding
+    ctx.fillStyle = n.kind === "application" ? "#f5c542" : (n.kind === "document" ? "#fff" : "#cfd3dc");
+    ctx.fillText(n.label, n.x, n.y + textOffsetY);
+  }
+  ctx.globalAlpha = 1; ctx.restore();
+  requestAnimationFrame(draw);
+}
+// Pre-settle so the first frame is not a tangle, then fit and animate.
+settle(200);
+fit();
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>

@@ -1,0 +1,141 @@
+
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>How a new app reaches the knowledge graph</title>
+<style>
+  body{margin:0;background:#fff;color:#1f2328;font-family:-apple-system,"Segoe UI",system-ui,sans-serif;font-size:14.5px;line-height:1.6}
+  .page{max-width:760px;margin:0 auto;padding:36px 24px 28px}
+  h1{font-size:24px;margin:0 0 4px}
+  h2{font-size:17px;margin:30px 0 8px;padding-top:6px;border-top:1px solid #e5e7eb}
+  p{margin:8px 0}
+  .muted{color:#57606a}
+  .box{background:#f7f8fa;border:1px solid #e5e7eb;border-radius:6px;padding:12px 16px;margin:12px 0}
+  .key{border-left:3px solid #3b82d4}
+  table{border-collapse:collapse;width:100%;margin:10px 0;font-size:13.5px}
+  th,td{border:1px solid #e5e7eb;padding:6px 9px;text-align:left;vertical-align:top}
+  th{background:#f7f8fa}
+  code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px}
+  code{background:#f7f8fa;padding:1px 4px;border-radius:3px}
+  pre{background:#f7f8fa;border:1px solid #e5e7eb;border-radius:6px;padding:12px 14px;overflow-x:auto;margin:10px 0;line-height:1.5}
+  ol,ul{margin:6px 0 6px 20px;padding:0}
+  li{margin:3px 0}
+  .footer{margin-top:36px;padding-top:10px;border-top:1px solid #e5e7eb;text-align:center;font-size:12px;color:#57606a}
+</style>
+</head>
+<body>
+<div class="page">
+
+<h1>How a new app reaches the knowledge graph</h1>
+<p class="muted">Dev Team Knowledge Graph. Based on <code>tools/build_graph.py</code> and <code>knowledge/WORKFLOW.md</code>.</p>
+
+<div class="box key">
+<p><b>Short answer.</b> The graph does not generate your documents, and it does not create your folders. The two steps are separate:</p>
+<ol>
+<li><b>Generate:</b> Bob (or your team) writes the FSD, TSD, code, unit tests and functional test script into <code>knowledge/generated/&lt;app&gt;/</code>, stage by stage.</li>
+<li><b>Scan:</b> <code>python3 tools/build_graph.py</code> reads every file in that folder, finds the requirement IDs inside, and writes the graph.</li>
+</ol>
+<p>The only link between the two is the <b>folder path</b> and the <b>IDs written inside the files</b>.</p>
+</div>
+
+<h2>1. The flow, end to end</h2>
+<pre>Reference app                       New app
+knowledge/examples/&lt;ref&gt;/          knowledge/generated/&lt;app&gt;/
+ (how it should look)                 brd/  fsd/  tsd/  code/  unit-test/  unit-review/  rtm/
+        |                                          ^
+        | Bob reads it as the pattern              | Bob writes each stage, you approve (G1..G6)
+        v                                          |
+   Stage 1 BRD -&gt; 2 FSD -&gt; 3 TSD -&gt; 4 Code -&gt; 5 Unit test -&gt; 6 Functional test script
+                                                   |
+                                                   | python3 tools/build_graph.py
+                                                   v
+                       knowledge/graph/graph.json   (nodes + edges)
+                                         |-- graph.html   (viewer, open in a browser)
+                                         |-- graph.md     (documents only, Mermaid)
+                                         |-- wiki/        (one overview per app)
+                                         '-- gaps         (printed, compared with gaps.baseline.json in CI)
+                                                   |
+                       python3 tools/kg.py ... / MCP server / CI</pre>
+
+<h2>2. What you do, step by step</h2>
+<table>
+<tr><th>#</th><th>Step</th><th>Who</th><th>Output location</th></tr>
+<tr><td>1</td><td>Choose the app name, for example <code>flexi</code>, and an ID code of 2 to 3 capital letters, for example <code>FLX</code>.</td><td>You</td><td>-</td></tr>
+<tr><td>2</td><td>Ask Bob (mode <b>Dev Team Graph</b>): <i>"Follow knowledge/WORKFLOW.md. Reference app: help-desk. New app: flexi, ... Run stages 1 to 6, pausing after each."</i></td><td>You</td><td>-</td></tr>
+<tr><td>3</td><td>Bob writes the BRD (or you place it), then the FSD, TSD, code, unit tests and test script. After each stage you approve the gate.</td><td>Bob, you approve</td><td><code>knowledge/generated/flexi/&lt;stage folder&gt;/</code></td></tr>
+<tr><td>4</td><td>Rebuild the graph. Bob does this when you ask it to prepare the documents; you can also run it yourself.</td><td>Bob or you</td><td><code>knowledge/graph/</code></td></tr>
+<tr><td>5</td><td>Open <code>graph.html</code>, run <code>kg.py gaps</code>, fix what is missing, rebuild.</td><td>You</td><td>-</td></tr>
+<tr><td>6</td><td>Optional: brand the output with <code>tools/set_client.py</code>, then rebuild.</td><td>You</td><td>-</td></tr>
+</table>
+<p class="muted">The app folder name is the app name in the graph. If Bob creates <code>generated/flexi/</code>, the graph shows an application called <code>flexi</code>. Nothing is registered anywhere else.</p>
+
+<h2>3. Folder rules the scanner depends on</h2>
+<pre>knowledge/
+  examples/&lt;app&gt;/&lt;type&gt;/...file     scanned
+  generated/&lt;app&gt;/&lt;type&gt;/...file    scanned
+  (anything else under knowledge/)   ignored</pre>
+<table>
+<tr><th>Rule</th><th>Detail</th></tr>
+<tr><td>Path shape</td><td><code>&lt;examples or generated&gt;/&lt;app&gt;/&lt;type&gt;/&lt;file&gt;</code>. A file needs at least three levels, otherwise it is skipped.</td></tr>
+<tr><td>Allowed <code>&lt;type&gt;</code> folders</td><td><code>brd</code>, <code>fsd</code>, <code>tsd</code>, <code>code</code>, <code>unit-test</code>, <code>unit-review</code>, <code>rtm</code>. Any other folder name is ignored.</td></tr>
+<tr><td>File types read</td><td>.docx, .xlsx, .md, .txt, .yaml, .yml, .xml and source files (.ts, .tsx, .js, .jsx, .py, .java, .go, .cs, .sql, .kt, .php, .rb).</td></tr>
+<tr><td>Always skipped</td><td>Folders <code>node_modules</code>, <code>dist</code>, <code>build</code>, <code>.git</code>, <code>evidence</code>. Files starting with <code>~$</code> or <code>.</code>.</td></tr>
+<tr><td>Test files inside <code>code/</code></td><td>A file under a <code>tests</code> folder, or named <code>*.test.*</code>, is treated as a <code>unit-test</code> document.</td></tr>
+<tr><td>Optional override</td><td>A markdown or code file can carry front matter (<code>app</code>, <code>type</code>, <code>id</code>, <code>derives_from</code>) to override what the path says. Word and Excel files cannot.</td></tr>
+</table>
+
+<h2>4. What the scanner does with each file</h2>
+<ol>
+<li><b>Read the text.</b> Word and Excel go through <code>tools/office_text.py</code>, which includes tables. Other files are read as text.</li>
+<li><b>Create a document node</b> with the app, the type (from the folder) and the file path. It is linked to its app with <code>belongs_to</code>.</li>
+<li><b>Find the IDs.</b> An ID counts only if it matches a known family (see section 5). If the ID starts a heading, list item or table row, the document <b>defines</b> it. Anywhere else it only <b>references</b> it.</li>
+<li><b>Link IDs to each other.</b> If a defining line mentions another ID, a <code>traces_to</code> edge is added (for example a requirement row that cites <code>BR-019</code>).</li>
+<li><b>For source code</b> (.ts, .tsx, .js, .jsx): read import statements and exported symbols, and add <code>imports</code> edges between code files.</li>
+<li><b>Chain the documents.</b> BRD, FSD, TSD, code, unit test, unit review are linked in that order with <code>derives_from</code>. Front matter makes the link <i>declared</i>; otherwise it is <i>inferred</i> with confidence 0.5.</li>
+<li><b>Write the outputs</b>: <code>graph.json</code>, <code>graph.html</code>, <code>graph.md</code>, <code>wiki/&lt;app&gt;.md</code>, and print the gap count.</li>
+</ol>
+
+<h2>5. IDs the scanner recognises</h2>
+<p>IDs are what connect the documents. If an ID does not match a family, it is invisible to the graph.</p>
+<table>
+<tr><th>Item</th><th>Pattern</th><th>Example</th></tr>
+<tr><td>Business requirement</td><td><code>BR-nnn</code></td><td>BR-019</td></tr>
+<tr><td>Feature / functional requirement</td><td><code>XXX-Fnn</code>, <code>XXX-NFnn</code> (2 to 3 capital letters), <code>FR-nnn</code></td><td>LON-F10</td></tr>
+<tr><td>User story, rule, scenario</td><td><code>US-nn</code>, <code>BRL-nn</code>, <code>SC-nn</code></td><td>SC-05</td></tr>
+<tr><td>Technical component, API, entity, integration</td><td><code>TC-nn</code>, <code>API-nn</code>, <code>ENT-nn</code>, <code>INT-nn</code></td><td>API-20</td></tr>
+<tr><td>Tests</td><td><code>UT-nnn</code>, <code>IT-</code>, <code>CT-</code> (optionally with app code), <code>TSnn-TCnnn</code></td><td>UT-HD-001, TS09-TC008</td></tr>
+<tr><td>Registers</td><td><code>ASM</code>, <code>OQ</code>, <code>DEC</code>, <code>RF</code>, <code>BUG</code></td><td>OQ-038</td></tr>
+</table>
+<p class="muted">IDs are scoped by app internally (<code>loan:LON-F10</code>), so two apps can reuse the same ID without clashing.</p>
+
+<h2>6. How the graph is used after it is built</h2>
+<table>
+<tr><th>Need</th><th>Command or file</th></tr>
+<tr><td>See it</td><td>Open <code>knowledge/graph/graph.html</code>. Click a node to trace upstream and downstream.</td></tr>
+<tr><td>Ask it</td><td><code>python3 tools/kg.py query | explain | path | impact | gaps | hubs</code></td></tr>
+<tr><td>Let Bob ask it</td><td>MCP server registered in <code>.bob/mcp.json</code> and the rule in <code>.bob/rules/knowledge-graph.md</code></td></tr>
+<tr><td>Guard it in the team</td><td>GitHub Actions rebuilds the graph and fails on a new coverage gap</td></tr>
+</table>
+
+<h2>7. Common reasons a file does not appear</h2>
+<ul>
+<li>The app folder is not directly under <code>examples/</code> or <code>generated/</code>.</li>
+<li>The stage folder has a different name, for example <code>unit-tests</code> or <code>test</code>, instead of <code>unit-test</code>.</li>
+<li>The file sits only one level below the app folder, or is inside <code>node_modules</code>, <code>dist</code> or <code>build</code>.</li>
+<li>A code file contains no ID and is not .ts, .tsx, .js or .jsx. It is skipped and counted as "code files without IDs skipped".</li>
+<li>The IDs use a pattern outside the families in section 5, for example a 4-letter app code.</li>
+<li>The graph was not rebuilt. It is not updated automatically when files change.</li>
+</ul>
+
+<h2>8. What to know</h2>
+<ul>
+<li><b>Rebuilding is manual</b> (or done by Bob when you ask, or by CI). Files are the source of truth; the graph is always rebuilt from them.</li>
+<li><b>The code graph is file-level.</b> It shows imports and exported symbols, not function calls.</li>
+<li><b>Impact is a traceability view</b> along BRD, FSD, TSD, code, unit test. It is not a runtime call graph.</li>
+<li><b>Inferred links are hints.</b> About half of all edges are inferred and are hidden by default in the viewer.</li>
+</ul>
+
+<div class="footer">Made with IBM Bob</div>
+</div>
+</body>
+</html>

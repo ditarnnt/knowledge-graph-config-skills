@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Loan Decision Engine - Logic and Flow Report</title>
+<style>
+  :root {
+    --bg:#ffffff; --surface:#f7f8fa; --border:#d8dce2; --text:#1f2328; --muted:#57606a;
+    --accent:#3b82d4; --accent-bg:#e8f1fb; --ok:#1a7f4b; --ok-bg:#e6f4ec; --bad:#b42318; --bad-bg:#fdeceb;
+    --warn:#9a6700; --warn-bg:#fff4d6; --sys:#7c5cd8; --sys-bg:#f0ebfc;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14.5px/1.6 -apple-system,"Segoe UI",system-ui,sans-serif; }
+  .wrap { max-width:980px; margin:0 auto; padding:40px 24px 60px; }
+  h1 { font-size:28px; margin:0 0 4px; }
+  h2 { font-size:21px; margin:44px 0 10px; padding-top:18px; border-top:1px solid var(--border); }
+  h3 { font-size:16px; margin:26px 0 6px; }
+  p { margin:8px 0; }
+  .sub { color:var(--muted); margin:0 0 20px; }
+  .meta { display:flex; flex-wrap:wrap; gap:8px 24px; background:var(--surface); border:1px solid var(--border); border-radius:6px; padding:12px 16px; font-size:13px; color:var(--muted); }
+  .meta b { color:var(--text); }
+  code { font:12.5px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace; background:var(--surface); border:1px solid var(--border); border-radius:4px; padding:1px 5px; }
+  pre { background:var(--surface); border:1px solid var(--border); border-radius:6px; padding:12px 14px; overflow-x:auto; font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace; margin:10px 0; }
+  table { width:100%; border-collapse:collapse; margin:12px 0; font-size:13.5px; }
+  th, td { border:1px solid var(--border); padding:7px 10px; text-align:left; vertical-align:top; }
+  th { background:var(--surface); font-weight:600; }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  ul, ol { margin:8px 0; padding-left:22px; }
+  li { margin:3px 0; }
+  .toc { background:var(--surface); border:1px solid var(--border); border-radius:6px; padding:12px 18px; margin:20px 0; }
+  .toc ol { margin:4px 0; columns:2; }
+  .toc a { color:var(--accent); text-decoration:none; }
+  .callout { border-left:3px solid var(--accent); background:var(--accent-bg); padding:10px 14px; margin:14px 0; border-radius:0 6px 6px 0; }
+  .callout.warn { border-color:var(--warn); background:var(--warn-bg); }
+  .callout strong:first-child { display:block; margin-bottom:2px; }
+  .src { font-size:12.5px; color:var(--muted); }
+
+  /* flow diagrams (pure HTML/CSS, no scripts) */
+  .diagram { background:var(--surface); border:1px solid var(--border); border-radius:6px; padding:18px 14px; margin:14px 0; }
+  .diagram .title { font-size:12px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); margin-bottom:10px; }
+  .flow { display:flex; flex-direction:column; align-items:center; gap:0; }
+  .node { border:1.5px solid var(--border); background:#fff; border-radius:6px; padding:7px 14px; text-align:center; font-size:13px; max-width:520px; }
+  .node.start { border-radius:20px; background:var(--accent-bg); border-color:var(--accent); }
+  .node.end-ok { border-radius:20px; background:var(--ok-bg); border-color:var(--ok); color:var(--ok); font-weight:600; }
+  .node.end-bad { border-radius:20px; background:var(--bad-bg); border-color:var(--bad); color:var(--bad); font-weight:600; }
+  .node.end-warn { border-radius:20px; background:var(--warn-bg); border-color:var(--warn); color:var(--warn); font-weight:600; }
+  .node.decision { background:var(--warn-bg); border-color:var(--warn); transform:none; border-style:dashed; }
+  .node.sys { background:var(--sys-bg); border-color:var(--sys); }
+  .node small { display:block; color:var(--muted); font-size:11.5px; }
+  .arrow { color:var(--muted); font-size:15px; line-height:1.15; padding:1px 0; text-align:center; }
+  .arrow em { font-style:normal; font-size:11.5px; color:var(--muted); display:block; }
+  .branch { display:flex; gap:16px; width:100%; justify-content:center; align-items:flex-start; }
+  .branch > .col { flex:1; display:flex; flex-direction:column; align-items:center; min-width:0; }
+  .branch .lbl { font-size:11.5px; font-weight:600; color:var(--muted); margin-bottom:2px; }
+  .row { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; align-items:center; }
+  .row .arrow { padding:0 2px; }
+
+  .pill { display:inline-block; font-size:11.5px; font-weight:600; padding:1px 8px; border-radius:10px; border:1px solid; }
+  .pill.ok { color:var(--ok); background:var(--ok-bg); border-color:var(--ok); }
+  .pill.bad { color:var(--bad); background:var(--bad-bg); border-color:var(--bad); }
+  .pill.warn { color:var(--warn); background:var(--warn-bg); border-color:var(--warn); }
+  .pill.sys { color:var(--sys); background:var(--sys-bg); border-color:var(--sys); }
+  footer { margin-top:50px; padding-top:12px; border-top:1px solid var(--border); text-align:center; font-size:12px; color:var(--muted); }
+  @media print { .wrap { padding:0; } h2 { page-break-after:avoid; } .diagram, table { page-break-inside:avoid; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>Loan Decision Engine - Logic and Flow Report</h1>
+<p class="sub">Documentation of every automated and rule-based decision in the loan backend, with flow diagrams and a worked example.</p>
+<div class="meta">
+  <span><b>Scope:</b> <code>knowledge/generated/loan/code/backend/src</code></span>
+  <span><b>Report date:</b> 2026-11-12</span>
+  <span><b>Basis:</b> source code, package manifests and project docs (read-only)</span>
+</div>
+
+<div class="toc">
+  <b>Contents</b>
+  <ol>
+    <li><a href="#overview">Overview and architecture</a></li>
+    <li><a href="#stack">Technology stack and system architecture</a></li>
+    <li><a href="#lifecycle">Application lifecycle (workflow map)</a></li>
+    <li><a href="#datacheck">Stage 1 - Data check</a></li>
+    <li><a href="#verification">Stage 2 - Verification</a></li>
+    <li><a href="#credit">Stage 3 - Credit assessment</a></li>
+    <li><a href="#approval">Stage 4 - Approval</a></li>
+    <li><a href="#params">Business parameters</a></li>
+    <li><a href="#example">Worked example</a></li>
+    <li><a href="#trace">Rule-to-code traceability</a></li>
+    <li><a href="#obs">Observations and limitations</a></li>
+  </ol>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="overview">1. Overview and architecture</h2>
+<p>The backend has no single "decision engine" class. The decisions are made by <b>pure rule functions</b> (no database, no clock) that are called by <b>services</b>. The services persist results, create tasks, write audit records and change the application status. All status changes are validated by one shared workflow map.</p>
+
+<table>
+  <tr><th style="width:24%">Layer</th><th>Responsibility</th><th style="width:34%">Files</th></tr>
+  <tr><td><b>Rules</b> (pure)</td><td>Compute a verdict from inputs. Easy to unit-test.</td><td><code>checks.rules.ts</code>, <code>verification.rules.ts</code>, <code>credit.calc.ts</code>, <code>applications.rules.ts</code></td></tr>
+  <tr><td><b>Services</b></td><td>Call the rules, store results, create tasks, change status inside one transaction, write the audit trail.</td><td><code>checks.service.ts</code>, <code>verification.service.ts</code>, <code>credit.service.ts</code>, <code>approval.service.ts</code></td></tr>
+  <tr><td><b>Workflow map</b></td><td>The single list of allowed status transitions, the roles allowed to make each one, and whether a reason is mandatory.</td><td><code>applications.workflow.ts</code></td></tr>
+  <tr><td><b>Parameters</b></td><td>30 business parameters (thresholds, rates, limits) editable by the Business Administrator. Rules never hard-code thresholds.</td><td><code>parameters.definitions.ts</code></td></tr>
+  <tr><td><b>Adapters</b></td><td>External systems behind ports (checks, scoring, etc.). Mock implementations are deterministic.</td><td><code>adapters/ports.ts</code>, <code>adapters/mock/*</code></td></tr>
+</table>
+
+<div class="diagram">
+  <div class="title">Component interaction</div>
+  <div class="flow">
+    <div class="node start">API request / System event</div>
+    <div class="arrow">&darr;</div>
+    <div class="node">Service <small>(checks, verification, credit, approval)</small></div>
+    <div class="arrow">&darr;</div>
+    <div class="branch">
+      <div class="col"><div class="node sys">Pure rules<small>canProceed, overall, tob, calculateLimit, riskBand, tierFor</small></div></div>
+      <div class="col"><div class="node sys">Parameters<small>thresholds read at decision time</small></div></div>
+      <div class="col"><div class="node sys">Ports / adapters<small>check &amp; scoring systems</small></div></div>
+    </div>
+    <div class="arrow">&darr;</div>
+    <div class="node">Workflow map <code>assertTransition()</code><small>valid move? allowed role? reason supplied?</small></div>
+    <div class="arrow">&darr;</div>
+    <div class="node end-ok">Persist status + tasks + audit record (one transaction)</div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="stack">2. Technology stack and system architecture</h2>
+<p class="src">Sources: <code>code/package.json</code>, <code>backend/package.json</code>, <code>frontend/package.json</code>, <code>vite.config.ts</code>, <code>code/README.md</code>, <code>code/docs/architecture.md</code>, <code>code/docs/test-report.md</code>.</p>
+<p>The application is a <b>proof of concept (POC)</b> of a retail credit loan process ("Fleksi Aktif"), generated from the approved BRD, FSD and TSD. It is a two-tier web application: a browser UI and a REST API, in one repository managed as two npm workspaces. The stack is a POC design decision (DEC-007) and <b>not a [Client] standard</b>.</p>
+
+<h3>2.1 At a glance</h3>
+<table>
+  <tr><th style="width:30%">Item</th><th>Value</th></tr>
+  <tr><td>Application type</td><td>Web application: single-page UI + REST API (JSON over HTTP)</td></tr>
+  <tr><td>Languages</td><td>TypeScript throughout (UI and API), SQL for the database</td></tr>
+  <tr><td>Runtime</td><td>Node.js 22.13 or newer (verified on 23.7.0)</td></tr>
+  <tr><td>Database</td><td>SQLite file, built into Node (<code>node:sqlite</code>), no database server. Designed to move to PostgreSQL later.</td></tr>
+  <tr><td>API size</td><td>64 endpoints (API-01 to API-64) under <code>/api/v1</code>, 22 business modules</td></tr>
+  <tr><td>Data model</td><td>24 tables (ENT-01 to ENT-24), one SQL migration <code>001_init.sql</code>, synthetic seed data</td></tr>
+  <tr><td>Roles</td><td>12 roles, 21 synthetic demo users</td></tr>
+  <tr><td>External systems</td><td>16 integrations (INT-01 to INT-16), <b>all replaced by mock adapters</b>; nothing leaves the machine</td></tr>
+  <tr><td>Automated tests</td><td>315 tests, all passing at the last recorded run (2026-11-10): 233 backend, 82 frontend</td></tr>
+  <tr><td>Local ports</td><td>API 4000, UI 5173</td></tr>
+</table>
+
+<h3>2.2 Technology stack</h3>
+<table>
+  <tr><th style="width:15%">Tier</th><th style="width:24%">Technology</th><th style="width:14%">Version</th><th>Purpose in this application</th></tr>
+
+  <tr><td rowspan="6"><b>Frontend</b></td><td>React</td><td>18.3</td><td>Builds the screens (task lists, application form, credit, approval, letters, reports, admin)</td></tr>
+  <tr><td>React Router</td><td>6.30</td><td>Page navigation and protected routes by role</td></tr>
+  <tr><td>Vite</td><td>6.4</td><td>Development server and production bundler; proxies <code>/api</code> to the backend in development</td></tr>
+  <tr><td>TypeScript</td><td>~5.9</td><td>Type safety; API types are shared by convention in <code>src/api/types.ts</code></td></tr>
+  <tr><td>Vitest + Testing Library + jsdom</td><td>3.2 / 16 / 26</td><td>Component tests of pages, panels and shared components</td></tr>
+  <tr><td>Plain CSS</td><td>-</td><td>One global stylesheet; no UI framework</td></tr>
+
+  <tr><td rowspan="10"><b>Backend</b></td><td>Node.js</td><td>&ge; 22.13</td><td>Server runtime</td></tr>
+  <tr><td>Express</td><td>4.22</td><td>HTTP server, routing and middleware</td></tr>
+  <tr><td>TypeScript</td><td>~5.9</td><td>Type safety; compiled to <code>dist/</code> for production</td></tr>
+  <tr><td>Zod</td><td>3.25</td><td>Validates every request (body, query, params) and the environment configuration</td></tr>
+  <tr><td>jsonwebtoken</td><td>9</td><td>Signed session tokens (HS256) after sign-in</td></tr>
+  <tr><td>bcryptjs</td><td>2.4</td><td>Password hash comparison in the mock staff directory</td></tr>
+  <tr><td>Helmet, CORS</td><td>8.1 / 2.8</td><td>Security headers; browser origin restriction</td></tr>
+  <tr><td>Multer</td><td>2</td><td>Upload of documents, EDD files and lead CSV files</td></tr>
+  <tr><td>Pino</td><td>9.14</td><td>Structured JSON logging with a request id on every line</td></tr>
+  <tr><td>node:sqlite</td><td>built in</td><td>Embedded SQL database; parameterised SQL in repositories only</td></tr>
+
+  <tr><td rowspan="4"><b>Tooling</b></td><td>npm workspaces</td><td>npm 10+</td><td>One repository, two packages (<code>backend</code>, <code>frontend</code>), shared root scripts</td></tr>
+  <tr><td>tsx, concurrently</td><td>4.20 / 9.2</td><td>Run the TypeScript API with reload, start API and UI together with <code>npm run dev</code></td></tr>
+  <tr><td>Vitest + Supertest</td><td>3.2 / 7.1</td><td>Backend unit tests and API integration tests against an in-memory database</td></tr>
+  <tr><td>TypeScript compiler</td><td>~5.9</td><td><code>typecheck</code> and <code>build</code> scripts in both workspaces</td></tr>
+</table>
+<div class="callout warn">
+  <strong>POC choices to be aware of</strong>
+  <code>node:sqlite</code> prints an "experimental" warning on start (harmless on Node 22/23). Sign-in is a mock and not a production identity solution. There is no real SMS or e-mail, rate limiting, virus scanning or deployment package. See "Observations and limitations".
+</div>
+
+<h3>2.3 System architecture</h3>
+<div class="diagram">
+  <div class="title">Runtime architecture</div>
+  <div class="flow">
+    <div class="node start">Browser<small>12 user roles + applicant (offer link, no sign-in)</small></div>
+    <div class="arrow">&darr;<em>HTTP, JSON, JWT bearer token</em></div>
+    <div class="node">React single-page UI<small>Vite dev server :5173 &middot; relative calls to <code>/api/v1/...</code></small></div>
+    <div class="arrow">&darr;<em>proxy in development</em></div>
+    <div class="node sys">Express REST API :4000<small>/api/v1 &middot; 64 endpoints &middot; 22 modules</small></div>
+    <div class="arrow">&darr;</div>
+    <div class="node"><b>Middleware chain</b><small>request id &rarr; request log &rarr; authenticate (JWT) &rarr; requireRole &rarr; validate (Zod) &rarr; upload (Multer)</small></div>
+    <div class="arrow">&darr;</div>
+    <div class="node"><b>Controller</b> reads validated input, calls one service method</div>
+    <div class="arrow">&darr;</div>
+    <div class="node sys"><b>Service</b><small>business rules &middot; transactions &middot; audit rows &middot; calls pure rules (this report)</small></div>
+    <div class="arrow">&darr;</div>
+    <div class="branch">
+      <div class="col"><div class="node"><b>Repository</b><small>parameterised SQL only</small></div><div class="arrow">&darr;</div><div class="node end-ok">SQLite<small>24 tables, uploads on local disk</small></div></div>
+      <div class="col"><div class="node"><b>Adapter ports</b><small>CheckPort, ScoringPort, CoreBankingPort, CemtexPort, InsurancePort, NotificationPort, DirectoryPort, FileStore</small></div><div class="arrow">&darr;</div><div class="node end-warn">Mock adapters<small>deterministic, no network</small></div></div>
+      <div class="col"><div class="node"><b>Scheduler</b><small>daily 01:00 job in the server</small></div><div class="arrow">&darr;</div><div class="node">Expires offers, writes report snapshots<small>also on demand: API-64</small></div></div>
+    </div>
+  </div>
+</div>
+
+<h3>2.4 Layered design rules</h3>
+<table>
+  <tr><th style="width:18%">Layer</th><th style="width:34%">Location</th><th>Rule</th></tr>
+  <tr><td>Routes</td><td><code>modules/&lt;m&gt;/&lt;m&gt;.routes.ts</code></td><td>Mount path, authentication, role check, validation. No logic.</td></tr>
+  <tr><td>Controllers</td><td><code>&lt;m&gt;.controller.ts</code></td><td>Call one service method and wrap the response. No rules.</td></tr>
+  <tr><td>Services</td><td><code>&lt;m&gt;.service.ts</code></td><td>All business rules, transactions and audit rows. No SQL and no HTTP objects.</td></tr>
+  <tr><td>Repositories</td><td><code>&lt;m&gt;.repository.ts</code></td><td>Parameterised SQL only. No business rules.</td></tr>
+  <tr><td>Pure rules</td><td><code>&lt;m&gt;.rules.ts</code>, <code>credit.calc.ts</code></td><td>Calculations and verdicts with no database or clock. These are the "decision engine" documented here.</td></tr>
+  <tr><td>Adapters</td><td><code>adapters/ports.ts</code>, <code>adapters/mock/*</code></td><td>One port per external system. The service never knows whether it talks to a mock or a real system, so a real integration replaces the mock without touching the rules.</td></tr>
+</table>
+<p>Dependency injection is manual in <code>container.ts</code>. The clock and the random generators are injected so rules that depend on time and tokens can be tested exactly.</p>
+
+<h3>2.5 Cross-cutting behaviour</h3>
+<table>
+  <tr><th style="width:24%">Concern</th><th>How it works</th></tr>
+  <tr><td>Authentication</td><td>Staff sign in with user id and password. The mock directory compares a bcrypt hash and the API issues a signed JWT valid for <code>SESSION_HOURS</code> (default 8). The applicant uses a one-time offer link and does not sign in.</td></tr>
+  <tr><td>Authorisation</td><td>Role check on every route, plus rule-level checks: approval tier, and segregation of duties (an approver cannot decide an application he or she entered or analysed; letter reviews are four-eyes).</td></tr>
+  <tr><td>Validation</td><td>Zod schemas on every request. Business validation (ages, amounts, formats) lives in the pure rules.</td></tr>
+  <tr><td>Transactions</td><td>A business change and its audit row are written in one database transaction. If an adapter fails during disbursement, the whole transaction rolls back.</td></tr>
+  <tr><td>Audit trail</td><td>Append-only <code>audit_events</code> table; every decision in this report writes one (who, what, before and after, remarks).</td></tr>
+  <tr><td>Error handling</td><td>One error envelope <code>{ error: { code, message, details }, requestId }</code>. No stack traces are returned.</td></tr>
+  <tr><td>Traceability</td><td>A request id is accepted or generated, echoed in the response and written in every log line.</td></tr>
+  <tr><td>Data protection</td><td>National ID and phone are masked in lists, exports and logs. All data is synthetic.</td></tr>
+  <tr><td>Configuration</td><td>Environment variables validated at start (<code>config/env.ts</code>). Business thresholds are database parameters edited on screen, not environment settings.</td></tr>
+</table>
+
+<h3>2.6 External systems (all mocked)</h3>
+<p>The nine data checks, scoring and the disbursement steps call external systems through ports. In this POC every one is a deterministic mock driven by the applicant's national ID, so every path can be demonstrated.</p>
+<table>
+  <tr><th style="width:26%">Group</th><th>Systems</th><th style="width:28%">Used in stage</th></tr>
+  <tr><td>Nine data checks</td><td>DHN (blacklist), AML screening, central deduplication, ICR internal, Dukcapil (civil registry), NPWP (tax number), SLIK deduplication, SLIK rules, ICR external</td><td>Data check</td></tr>
+  <tr><td>Scoring</td><td>Scoring system (score = three digits before the last two digits of the national ID)</td><td>Credit</td></tr>
+  <tr><td>Core / disbursement</td><td>Core banking (creates the loan account), CEMTEX (disbursement file)</td><td>Disbursement</td></tr>
+  <tr><td>Letters / notification</td><td>Insurance partner (order-letter text), notification channel (writes a row, sends nothing)</td><td>Offer, disbursement</td></tr>
+  <tr><td>Platform</td><td>Staff directory (sign-in), file storage (local disk)</td><td>All</td></tr>
+</table>
+<p>Mock outcome rules (last two digits of the national ID <code>TU</code>): tens digit 8 gives a <b>Hit</b>, 9 a <b>persistent Error</b>, 7 a <b>transient Error</b> on the check selected by the units digit. Endings <code>90</code> / <code>70</code> give a scoring error, <code>10</code> a core banking error and <code>20</code> a CEMTEX error. Any other ending: all checks clear, scoring and disbursement succeed.</p>
+
+<h3>2.7 Who does what in the flow</h3>
+<table>
+  <tr><th style="width:24%">Stage</th><th style="width:24%">Role</th><th>Main actions</th></tr>
+  <tr><td>Intake</td><td>Sales Officer</td><td>Uploads leads, enters the application, uploads the five mandatory documents, submits</td></tr>
+  <tr><td>Review</td><td>Sales Supervisor</td><td>Forwards the application to data check or returns it with a reason</td></tr>
+  <tr><td>Data check</td><td>System, Credit Analyst, EDD Officer</td><td>System runs nine checks; analyst decides hits; EDD Officer completes enhanced due diligence</td></tr>
+  <tr><td>Verification</td><td>Verification Officer, Credit Analyst</td><td>Officer records results; analyst finalises a referred result</td></tr>
+  <tr><td>Credit</td><td>Credit Analyst</td><td>Reviews TOB, limit, score; adjusts limit and structure; sends to approval or rejects</td></tr>
+  <tr><td>Approval</td><td>Approver (tier 1-3)</td><td>Approves, returns or rejects, within the tier</td></tr>
+  <tr><td>Letters and offer</td><td>Letter Officer, Letter Team Leader, Applicant</td><td>Two-step review of the SKK letter, one-time offer link, applicant accepts or declines, two-step review of the PK</td></tr>
+  <tr><td>Disbursement</td><td>Disbursement Officer</td><td>Completes the pre-disbursement (COP) checklist and disburses</td></tr>
+  <tr><td>Recontest</td><td>Sales Supervisor, Credit Analyst, Approver</td><td>Request one recontest of a rejected application within <code>RECONTEST_DAYS</code>; the approver decides</td></tr>
+  <tr><td>Administration</td><td>Business Administrator, User Administrator, Monitoring User</td><td>Parameters and reports; user roles and tiers; read-only search, export and audit</td></tr>
+</table>
+
+<h3>2.8 Quality evidence</h3>
+<table>
+  <tr><th>Workspace</th><th>Kind</th><th class="num">Files</th><th class="num">Tests</th><th class="num">Passed</th></tr>
+  <tr><td>backend</td><td>Unit (rules, workflow, calculations, mock outcomes)</td><td class="num">7</td><td class="num">91</td><td class="num">91</td></tr>
+  <tr><td>backend</td><td>Integration (REST API against in-memory SQLite)</td><td class="num">7</td><td class="num">142</td><td class="num">142</td></tr>
+  <tr><td>frontend</td><td>Component (React in jsdom, API mocked)</td><td class="num">5</td><td class="num">82</td><td class="num">82</td></tr>
+  <tr><td><b>Total</b></td><td></td><td class="num"><b>19</b></td><td class="num"><b>315</b></td><td class="num"><b>315</b></td></tr>
+</table>
+<p>Observed on 2026-11-10 (Node 23.7.0, macOS, Vitest 3.2.7); the type check was also clean. The credit calculations in this report are covered by <code>credit.calc.test.ts</code> (12 tests). <b>Not verified:</b> the UI in a real browser, responsive layout, performance and code-coverage percentage. The coverage figure is by requirement tag, not by code line.</p>
+
+<h3>2.9 How to run it</h3>
+<pre>cd code
+npm install
+cp backend/.env.example backend/.env     # defaults work for local development
+npm run db:reset                         # applies the migration and loads synthetic seed data
+npm run dev                              # API http://localhost:4000/api/v1  +  UI http://localhost:5173
+npm test                                 # backend and frontend tests</pre>
+<p>All 21 demo users share one synthetic demo password, documented in the README. It must not be reused anywhere else.</p>
+
+
+<!-- ============================================================ -->
+<h2 id="lifecycle">3. Application lifecycle (workflow map)</h2>
+<p class="src">Source: <code>applications.workflow.ts</code> - the one map that drives every status change in the API and the allowed UI actions.</p>
+
+<div class="diagram">
+  <div class="title">Main path</div>
+  <div class="row">
+    <span class="node start">DRAFT</span><span class="arrow">&rarr;</span>
+    <span class="node">SUBMITTED</span><span class="arrow">&rarr;</span>
+    <span class="node sys">DATA_CHECK</span><span class="arrow">&rarr;</span>
+    <span class="node sys">VERIFICATION</span><span class="arrow">&rarr;</span>
+    <span class="node sys">CREDIT</span><span class="arrow">&rarr;</span>
+    <span class="node sys">APPROVAL</span>
+  </div>
+  <div class="arrow">&darr;</div>
+  <div class="row">
+    <span class="node">SKK_REVIEW</span><span class="arrow">&rarr;</span>
+    <span class="node">OFFER_SENT</span><span class="arrow">&rarr;</span>
+    <span class="node">PK_REVIEW</span><span class="arrow">&rarr;</span>
+    <span class="node">PRE_DISB</span><span class="arrow">&rarr;</span>
+    <span class="node end-ok">DISBURSED</span>
+  </div>
+</div>
+
+<table>
+  <tr><th>From</th><th>To</th><th>Allowed role(s)</th><th>Reason required</th></tr>
+  <tr><td>DRAFT</td><td>SUBMITTED</td><td>Sales Officer</td><td>No</td></tr>
+  <tr><td>SUBMITTED</td><td>DATA_CHECK</td><td>Sales Supervisor</td><td>No</td></tr>
+  <tr><td>SUBMITTED</td><td>RETURNED</td><td>Sales Supervisor</td><td>Yes</td></tr>
+  <tr><td>RETURNED</td><td>SUBMITTED</td><td>Sales Officer</td><td>No</td></tr>
+  <tr><td>DATA_CHECK</td><td>VERIFICATION</td><td><span class="pill sys">System</span></td><td>No</td></tr>
+  <tr><td>DATA_CHECK</td><td>REJECTED</td><td>Credit Analyst</td><td>Yes</td></tr>
+  <tr><td>VERIFICATION</td><td>CREDIT</td><td><span class="pill sys">System</span>, Credit Analyst</td><td>No</td></tr>
+  <tr><td>VERIFICATION</td><td>REJECTED</td><td><span class="pill sys">System</span>, Credit Analyst</td><td>Yes</td></tr>
+  <tr><td>CREDIT</td><td>APPROVAL</td><td>Credit Analyst</td><td>No</td></tr>
+  <tr><td>CREDIT</td><td>REJECTED</td><td>Credit Analyst</td><td>Yes</td></tr>
+  <tr><td>APPROVAL</td><td>SKK_REVIEW</td><td>Approver</td><td>No</td></tr>
+  <tr><td>APPROVAL</td><td>REJECTED</td><td>Approver</td><td>Yes</td></tr>
+  <tr><td>APPROVAL</td><td>CREDIT (return)</td><td>Approver</td><td>Yes</td></tr>
+  <tr><td>SKK_REVIEW</td><td>OFFER_SENT</td><td>Letter Team Leader</td><td>No</td></tr>
+  <tr><td>OFFER_SENT</td><td>PK_REVIEW / DECLINED</td><td>Applicant</td><td>No</td></tr>
+  <tr><td>OFFER_SENT</td><td>EXPIRED</td><td><span class="pill sys">System</span></td><td>No</td></tr>
+  <tr><td>PK_REVIEW</td><td>PRE_DISB</td><td>Letter Team Leader</td><td>No</td></tr>
+  <tr><td>PRE_DISB</td><td>DISBURSED</td><td>Disbursement Officer</td><td>No</td></tr>
+  <tr><td>REJECTED</td><td>RECONTEST</td><td>Sales Supervisor, Credit Analyst</td><td>Yes</td></tr>
+  <tr><td>RECONTEST</td><td>REJECTED, DATA_CHECK, VERIFICATION, CREDIT, APPROVAL</td><td>Approver</td><td>Yes</td></tr>
+</table>
+<p><code>assertTransition()</code> raises <code>INVALID_STATE_TRANSITION</code> when the move is not in the map or the role is not allowed, and <code>VALIDATION_ERROR</code> when a mandatory reason is missing. <code>DISBURSED</code>, <code>DECLINED</code> and <code>EXPIRED</code> are terminal.</p>
+
+<!-- ============================================================ -->
+<h2 id="datacheck">4. Stage 1 - Data check</h2>
+<p class="src">Source: <code>checks.rules.ts</code>, <code>checks.service.ts</code></p>
+<p>When an application enters <code>DATA_CHECK</code>, the system runs <b>nine checks</b> through the check port. Each returns <span class="pill ok">CLEAR</span>, <span class="pill warn">HIT</span> or <span class="pill bad">ERROR</span>.</p>
+
+<div class="diagram">
+  <div class="title">Data check decision flow</div>
+  <div class="flow">
+    <div class="node start">Application enters DATA_CHECK</div>
+    <div class="arrow">&darr;</div>
+    <div class="node sys"><code>runAll()</code> - run the 9 checks, store each result</div>
+    <div class="arrow">&darr;</div>
+    <div class="branch">
+      <div class="col">
+        <div class="lbl">Any HIT</div>
+        <div class="node">Set adverse flag<br>Create <code>CHECK_DECISION</code> task (Credit Analyst)</div>
+        <div class="arrow">&darr;</div>
+        <div class="node decision">AML check is the HIT?</div>
+        <div class="arrow"><em>yes</em>&darr;</div>
+        <div class="node">Create one <code>EDD</code> task (EDD Officer)</div>
+      </div>
+      <div class="col">
+        <div class="lbl">Any ERROR</div>
+        <div class="node">Analyst retries the check<br><small>up to MAX_CHECK_RETRIES (default 3)</small></div>
+        <div class="arrow">&darr;</div>
+        <div class="node decision">Still ERROR after last retry?</div>
+        <div class="arrow"><em>yes</em>&darr;</div>
+        <div class="node end-bad">Analyst may reject</div>
+      </div>
+    </div>
+    <div class="arrow">&darr;</div>
+    <div class="node decision"><code>canProceed()</code> evaluated after every change</div>
+    <div class="branch">
+      <div class="col"><div class="arrow"><em>true</em>&darr;</div><div class="node end-ok">System moves to VERIFICATION</div></div>
+      <div class="col"><div class="arrow"><em>false</em>&darr;</div><div class="node end-warn">Stay in DATA_CHECK, wait</div></div>
+    </div>
+  </div>
+</div>
+
+<h3>Proceed rule - <code>canProceed(checks, eddTriggered, eddDone)</code></h3>
+<p>All four conditions must hold:</p>
+<ol>
+  <li>All nine check types have a result (none missing).</li>
+  <li>No check is in <code>ERROR</code>.</li>
+  <li>Every <code>HIT</code> has a hit decision of <code>PROCEED</code>.</li>
+  <li>If EDD was triggered, the EDD task is completed.</li>
+</ol>
+
+<h3>Hit decision (Credit Analyst)</h3>
+<ul>
+  <li>Each hit is decided individually as <b>PROCEED</b> or <b>REJECT</b>. A reason is mandatory.</li>
+  <li><b>REJECT</b> rejects the whole application. <b>PROCEED</b> on the last open hit completes the <code>CHECK_DECISION</code> task and re-evaluates <code>canProceed()</code>.</li>
+  <li>Rejection from DATA_CHECK is allowed only when a hit exists or a check stays in ERROR after the last retry (<code>exhausted()</code>).</li>
+</ul>
+
+<h3>EDD (Enhanced Due Diligence)</h3>
+<p>Triggered once by an AML hit. The EDD Officer must upload at least one EDD document before completing the task. Completion re-evaluates <code>canProceed()</code>.</p>
+
+<!-- ============================================================ -->
+<h2 id="verification">5. Stage 2 - Verification</h2>
+<p class="src">Source: <code>verification.rules.ts</code>, <code>verification.service.ts</code></p>
+<p>Each verification records an outcome (<code>PASSED</code>, <code>FAILED</code> or inconclusive). When all are recorded, the overall result is decided automatically by <code>overall()</code>.</p>
+
+<div class="diagram">
+  <div class="title">Overall verification result</div>
+  <div class="flow">
+    <div class="node start">All verification results recorded</div>
+    <div class="arrow">&darr;</div>
+    <div class="node decision">Any result = FAILED?</div>
+    <div class="branch">
+      <div class="col"><div class="arrow"><em>yes</em>&darr;</div><div class="node end-bad">NOT_VERIFIED<small>System rejects: "Verification failed"</small></div></div>
+      <div class="col">
+        <div class="arrow"><em>no</em>&darr;</div>
+        <div class="node decision">All results = PASSED?</div>
+        <div class="branch">
+          <div class="col"><div class="arrow"><em>yes</em>&darr;</div><div class="node end-ok">VERIFIED<small>System moves to CREDIT and opens the credit assessment</small></div></div>
+          <div class="col"><div class="arrow"><em>no</em>&darr;</div><div class="node end-warn">REFER<small>Task for Credit Analyst</small></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<p>If the result is <b>REFER</b>, the Credit Analyst finalises it as <b>VERIFIED</b> (moves to CREDIT) or <b>NOT_VERIFIED</b> (rejects), with a mandatory reason. Only a referred result can be finalised.</p>
+
+<!-- ============================================================ -->
+<h2 id="credit">6. Stage 3 - Credit assessment</h2>
+<p class="src">Source: <code>credit.calc.ts</code> (pure functions), <code>credit.service.ts</code> (orchestration)</p>
+
+<h3>6.1 Orchestration</h3>
+<p><code>openCredit()</code> runs <b>once</b> when the application enters <code>CREDIT</code>. It computes TOB, the calculated limit, the first credit structure and instalment, stores a <b>snapshot of the parameters</b>, requests the score, and creates the Credit Analyst task. Later parameter changes do not alter an existing assessment.</p>
+
+<div class="diagram">
+  <div class="title">Credit stage flow</div>
+  <div class="flow">
+    <div class="node start">Application enters CREDIT</div>
+    <div class="arrow">&darr;</div>
+    <div class="node sys"><code>openCredit()</code> - once</div>
+    <div class="arrow">&darr;</div>
+    <div class="row">
+      <span class="node">tob()</span>
+      <span class="node">calculateLimit()</span>
+      <span class="node">annuity()</span>
+      <span class="node">score &rarr; riskBand()</span>
+    </div>
+    <div class="arrow">&darr;</div>
+    <div class="node">Credit Analyst task</div>
+    <div class="arrow">&darr;</div>
+    <div class="node">Analyst may: <b>adjust limit</b>, <b>adjust structure (amount / tenor)</b>, <b>retry score</b></div>
+    <div class="arrow">&darr;</div>
+    <div class="node decision">Blockers?<small>TOB = FAIL &middot; effective limit &le; 0 &middot; score not received</small></div>
+    <div class="branch">
+      <div class="col"><div class="arrow"><em>none</em>&darr;</div><div class="node">tierFor(structure amount)</div><div class="arrow">&darr;</div><div class="node end-ok">Send to APPROVAL<small>tier set, Approver task created</small></div></div>
+      <div class="col"><div class="arrow"><em>TOB FAIL or limit 0</em>&darr;</div><div class="node end-bad">Analyst may reject (reason required)</div></div>
+    </div>
+  </div>
+</div>
+
+<h3>6.2 TOB - <code>tob()</code></h3>
+<p>Terms of Business eligibility. Five independent criteria; the result is <span class="pill ok">PASS</span> only if all five pass. Each criterion stores its value, rule text and message so the analyst can see exactly what failed.</p>
+
+<div class="diagram">
+  <div class="title">TOB criteria</div>
+  <div class="flow">
+    <div class="node start">Applicant data + parameters</div>
+    <div class="arrow">&darr;</div>
+    <div class="row">
+      <span class="node">AGE<small>AGE_MIN &le; age &le; AGE_MAX</small></span>
+      <span class="node">AMOUNT<small>PRODUCT_MIN &le; amt &le; PRODUCT_MAX</small></span>
+      <span class="node">TENOR<small>TENOR_MIN &le; n &le; TENOR_MAX</small></span>
+      <span class="node">INCOME<small>income &ge; MIN_INCOME</small></span>
+      <span class="node">EMPLOYMENT<small>months &ge; MIN_EMPLOYMENT_MONTHS</small></span>
+    </div>
+    <div class="arrow">&darr;</div>
+    <div class="node decision">All five PASS?</div>
+    <div class="branch">
+      <div class="col"><div class="arrow"><em>yes</em>&darr;</div><div class="node end-ok">TOB = PASS</div></div>
+      <div class="col"><div class="arrow"><em>no</em>&darr;</div><div class="node end-bad">TOB = FAIL</div></div>
+    </div>
+  </div>
+</div>
+
+<h3>6.3 Limit - <code>calculateLimit()</code></h3>
+<p>Only a fixed share of income (the <b>DSR</b>, debt service ratio) may go to loan repayments. Existing obligations are deducted first; what remains is the room for the new instalment. The limit is the lowest of what was requested, what the product allows, and what the applicant can repay over the requested tenor.</p>
+
+<div class="diagram">
+  <div class="title">Limit calculation</div>
+  <div class="flow">
+    <div class="node">Max instalment = floor(income &times; DSR_PERCENT / 100) &minus; monthly obligations</div>
+    <div class="arrow">&darr;</div>
+    <div class="node decision">Max instalment &le; 0?</div>
+    <div class="branch">
+      <div class="col"><div class="arrow"><em>yes</em>&darr;</div><div class="node end-bad">Limit = 0<small>no repayment capacity</small></div></div>
+      <div class="col">
+        <div class="arrow"><em>no</em>&darr;</div>
+        <div class="node">Affordability = max instalment &times; requested tenor</div>
+        <div class="arrow">&darr;</div>
+        <div class="node">Limit = min(requested amount, PRODUCT_MAX_AMOUNT, affordability)</div>
+        <div class="arrow">&darr;</div>
+        <div class="node end-ok">calculatedLimit</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<h3>6.4 Analyst adjustment - <code>limitAdjustmentRange()</code>, <code>limitCeiling()</code></h3>
+<p>The analyst may override the limit, with a mandatory reason, but only inside two bounds:</p>
+<ul>
+  <li><b>Range:</b> calculated limit &plusmn; <code>LIMIT_ADJUST_PCT</code> (default 20 %). <code>delta = floor(calculated &times; pct / 100)</code>, <code>min = max(0, calculated &minus; delta)</code>, <code>max = calculated + delta</code>.</li>
+  <li><b>Ceiling:</b> <code>min(requested amount, PRODUCT_MAX_AMOUNT)</code>. The analyst can never lend more than was requested or more than the product cap.</li>
+</ul>
+
+<div class="diagram">
+  <div class="title">Limit adjustment validation</div>
+  <div class="flow">
+    <div class="node start">Analyst submits new limit + reason</div>
+    <div class="arrow">&darr;</div>
+    <div class="node decision">Reason present?</div>
+    <div class="arrow"><em>yes</em>&darr;</div>
+    <div class="node decision">Integer, &ge; 0 and &le; ceiling?</div>
+    <div class="arrow"><em>yes</em>&darr;</div>
+    <div class="node decision">Within range.min .. range.max?</div>
+    <div class="branch">
+      <div class="col"><div class="arrow"><em>yes</em>&darr;</div><div class="node end-ok">Saved<small>effective limit = adjusted limit<br>structure amount = min(structure, limit)<br>instalment recalculated</small></div></div>
+      <div class="col"><div class="arrow"><em>any "no"</em>&darr;</div><div class="node end-bad">Rejected with validation / business-rule error</div></div>
+    </div>
+  </div>
+</div>
+
+<p>The <b>effective limit</b> is the adjusted limit when one exists, otherwise the calculated limit. The analyst can also change the <b>structure</b> (amount and tenor): the amount must be &gt; 0 and &le; the effective limit, the tenor must be within <code>TENOR_MIN..TENOR_MAX</code>, and the instalment is recalculated.</p>
+
+<h3>6.5 Instalment - <code>annuity()</code></h3>
+<p>Standard annuity (equal monthly payments), rounded to the nearest rupiah:</p>
+<pre>r = annualRate / 12 / 100
+instalment = round( P &times; r / (1 &minus; (1 + r)^(&minus;n)) )     if r &gt; 0
+instalment = round( P / n )                              if r = 0
+instalment = 0                                           if P &le; 0 or n &le; 0</pre>
+<p>The default <code>ANNUAL_RATE</code> is 12 % (1 % per month).</p>
+
+<h3>6.6 Risk band - <code>riskBand()</code></h3>
+<table>
+  <tr><th>Score</th><th>Band</th></tr>
+  <tr><td>750 or above</td><td><span class="pill ok">A</span></td></tr>
+  <tr><td>600 - 749</td><td><span class="pill ok">B</span></td></tr>
+  <tr><td>450 - 599</td><td><span class="pill warn">C</span></td></tr>
+  <tr><td>below 450</td><td><span class="pill bad">D</span></td></tr>
+</table>
+<p>The score comes from the scoring port. In this build it is a deterministic mock: the score is the three digits before the last two digits of the national ID, and national IDs ending in <code>90</code> or <code>70</code> return a scoring error. A failed score request can be retried by the analyst. <b>A missing score blocks sending to approval; the band itself does not block anything</b> (see Observations).</p>
+
+<h3>6.7 Approval tier - <code>tierFor()</code></h3>
+<div class="diagram">
+  <div class="title">Tier assignment (based on structure amount)</div>
+  <div class="flow">
+    <div class="node start">Structure amount</div>
+    <div class="arrow">&darr;</div>
+    <div class="node decision">&le; TIER1_MAX (25,000,000)?</div>
+    <div class="branch">
+      <div class="col"><div class="arrow"><em>yes</em>&darr;</div><div class="node end-ok">Tier 1</div></div>
+      <div class="col">
+        <div class="arrow"><em>no</em>&darr;</div>
+        <div class="node decision">&le; TIER2_MAX (75,000,000)?</div>
+        <div class="branch">
+          <div class="col"><div class="arrow"><em>yes</em>&darr;</div><div class="node end-ok">Tier 2</div></div>
+          <div class="col"><div class="arrow"><em>no</em>&darr;</div><div class="node end-ok">Tier 3</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<p>The tier is calculated from the <b>structure amount</b>, not the limit, and is stored when the application is sent to approval.</p>
+
+<h3>6.8 Send to approval and reject (Credit Analyst)</h3>
+<ul>
+  <li><b>Send to approval</b> requires: TOB = PASS, effective limit &gt; 0, structure defined, score received. Otherwise the call fails with the list of blockers.</li>
+  <li>On success: tier is stored, status becomes <code>APPROVAL</code>, the credit task is completed, and an <code>APPROVAL</code> task is created for the required tier, excluding the application owner and the analyst.</li>
+  <li><b>Reject</b> in CREDIT is allowed only when TOB failed or the effective limit is 0, with a mandatory reason.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="approval">7. Stage 4 - Approval</h2>
+<p class="src">Source: <code>approval.service.ts</code></p>
+
+<div class="diagram">
+  <div class="title">Approver decision</div>
+  <div class="flow">
+    <div class="node start">Approver opens decision on an APPROVAL application</div>
+    <div class="arrow">&darr;</div>
+    <div class="node decision"><code>assertMayDecide()</code><small>approver tier &ge; application tier<br>approver is not the owner<br>approver is not the credit analyst</small></div>
+    <div class="arrow"><em>pass</em>&darr;</div>
+    <div class="node">Decision: APPROVE / RETURN / REJECT<small>note mandatory for RETURN and REJECT</small></div>
+    <div class="arrow">&darr;</div>
+    <div class="branch">
+      <div class="col"><div class="node end-ok">APPROVE</div><div class="arrow">&darr;</div><div class="node">Status &rarr; SKK_REVIEW<br>Generate SKK letter</div></div>
+      <div class="col"><div class="node end-warn">RETURN</div><div class="arrow">&darr;</div><div class="node">Status &rarr; CREDIT<br>New Credit Analyst task</div></div>
+      <div class="col"><div class="node end-bad">REJECT</div><div class="arrow">&darr;</div><div class="node">Application rejected<br>(may be recontested)</div></div>
+    </div>
+  </div>
+</div>
+<p>Every decision is stored (tier, decision, note, approver) and written to the audit trail. After an accepted recontest that restores the application to <code>APPROVAL</code>, a new approval task is created with the same tier and the same exclusions.</p>
+
+<!-- ============================================================ -->
+<h2 id="params">8. Business parameters used by the rules</h2>
+<p class="src">Source: <code>parameters.definitions.ts</code>. Definitions (type, bounds, default) live in code; current values live in the <code>parameters</code> table.</p>
+<table>
+  <tr><th>Parameter</th><th class="num">Default</th><th class="num">Allowed range</th><th>Used by</th></tr>
+  <tr><td><code>AGE_MIN</code></td><td class="num">21</td><td class="num">18 - 40</td><td>TOB, field validation</td></tr>
+  <tr><td><code>AGE_MAX</code></td><td class="num">55</td><td class="num">40 - 70</td><td>TOB, field validation</td></tr>
+  <tr><td><code>MIN_INCOME</code></td><td class="num">3,000,000</td><td class="num">0 - 100,000,000</td><td>TOB</td></tr>
+  <tr><td><code>MIN_EMPLOYMENT_MONTHS</code></td><td class="num">12</td><td class="num">0 - 120</td><td>TOB</td></tr>
+  <tr><td><code>PRODUCT_MIN_AMOUNT</code></td><td class="num">5,000,000</td><td class="num">1M - 1B</td><td>TOB, field validation</td></tr>
+  <tr><td><code>PRODUCT_MAX_AMOUNT</code></td><td class="num">150,000,000</td><td class="num">1M - 1B</td><td>TOB, limit, ceiling</td></tr>
+  <tr><td><code>TENOR_MIN</code></td><td class="num">6</td><td class="num">1 - 120</td><td>TOB, structure adjustment</td></tr>
+  <tr><td><code>TENOR_MAX</code></td><td class="num">60</td><td class="num">1 - 120</td><td>TOB, structure adjustment</td></tr>
+  <tr><td><code>ANNUAL_RATE</code></td><td class="num">12.0 %</td><td class="num">0.1 - 60</td><td>Annuity</td></tr>
+  <tr><td><code>DSR_PERCENT</code></td><td class="num">40</td><td class="num">10 - 80</td><td>Limit (affordability)</td></tr>
+  <tr><td><code>LIMIT_ADJUST_PCT</code></td><td class="num">20</td><td class="num">0 - 50</td><td>Limit adjustment range</td></tr>
+  <tr><td><code>TIER1_MAX</code></td><td class="num">25,000,000</td><td class="num">1M - 1B</td><td>Tier</td></tr>
+  <tr><td><code>TIER2_MAX</code></td><td class="num">75,000,000</td><td class="num">1M - 1B</td><td>Tier</td></tr>
+  <tr><td><code>MAX_CHECK_RETRIES</code></td><td class="num">3</td><td class="num">0 - 10</td><td>Data check retries</td></tr>
+  <tr><td><code>TARGET_HOURS_CHECK / EDD / VERIFY / CREDIT / APPROVAL</code></td><td class="num">16 / 24 / 16 / 16 / 16</td><td class="num">1 - 200</td><td>Task due times</td></tr>
+</table>
+<p>The Business Administrator edits these values; nothing in the rule code needs to change. The other parameters (offer validity, recontest window, upload size, session length, working hours) belong to non-decision features and are not listed here.</p>
+
+<!-- ============================================================ -->
+<h2 id="example">9. Worked example (default parameters)</h2>
+<p><b>Applicant:</b> age 35, 5 years in current job, monthly income 10,000,000, monthly obligations 1,000,000, requests 100,000,000 over 36 months.</p>
+<table>
+  <tr><th>Step</th><th>Calculation</th><th class="num">Result</th></tr>
+  <tr><td>TOB</td><td>Age 35 in 21-55; amount in 5M-150M; tenor 36 in 6-60; income &ge; 3M; employment &ge; 12 months</td><td class="num"><span class="pill ok">PASS</span></td></tr>
+  <tr><td>Max instalment</td><td>floor(10,000,000 &times; 40 / 100) &minus; 1,000,000 = 4,000,000 &minus; 1,000,000</td><td class="num">3,000,000</td></tr>
+  <tr><td>Affordability</td><td>3,000,000 &times; 36</td><td class="num">108,000,000</td></tr>
+  <tr><td>Calculated limit</td><td>min(100,000,000; 150,000,000; 108,000,000)</td><td class="num">100,000,000</td></tr>
+  <tr><td>Instalment</td><td>annuity(100,000,000; 12 %; 36), r = 1 % per month</td><td class="num">about 3,321,431</td></tr>
+  <tr><td>Adjustment range</td><td>&plusmn;20 % = 80M to 120M, capped by ceiling min(100M, 150M) = 100M</td><td class="num">80M - 100M</td></tr>
+  <tr><td>Tier</td><td>100,000,000 &gt; 75,000,000</td><td class="num">Tier 3</td></tr>
+</table>
+
+<h3>Effect of analyst changes</h3>
+<ul>
+  <li><b>Adjust limit to 80,000,000</b> (the lowest allowed): the structure amount becomes 80M and the instalment about 2,657,145. The amount is still above 75M, so the tier stays <b>Tier 3</b>.</li>
+  <li><b>Then adjust the structure amount to 70,000,000</b> (allowed because it is &le; the effective limit): the instalment becomes about 2,325,002 and the tier becomes <b>Tier 2</b>. Because the tier follows the structure amount, reducing the amount can lower the approval tier.</li>
+</ul>
+
+<h3>Failure scenarios</h3>
+<table>
+  <tr><th>Scenario</th><th>Outcome</th></tr>
+  <tr><td>Income 3,000,000, obligations 1,300,000 (max instalment = 1,200,000 &minus; 1,300,000 &lt; 0)</td><td>Limit 0, blocker "No repayment capacity". Analyst may reject.</td></tr>
+  <tr><td>Age 58</td><td>TOB FAIL on AGE (also rejected earlier by field validation). Analyst may reject.</td></tr>
+  <tr><td>National ID ending in 90 or 70 (mock)</td><td>Score error, blocker "Score not received". Analyst retries the score.</td></tr>
+  <tr><td>One check returns HIT (non-AML)</td><td>Adverse flag, decision task. Proceed on the hit to continue, or reject.</td></tr>
+  <tr><td>AML check returns HIT</td><td>As above, plus an EDD task that must be completed before proceeding.</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="trace">10. Rule-to-code traceability</h2>
+<table>
+  <tr><th>Rule</th><th>Function</th><th>File</th><th>Reference IDs in code</th></tr>
+  <tr><td>Proceed from data check</td><td><code>canProceed()</code>, <code>exhausted()</code></td><td><code>checks/checks.rules.ts</code></td><td>TC-14, LON-F10/F11, BRL-26/27, ASM-050</td></tr>
+  <tr><td>Run, retry, decide hits, EDD</td><td><code>ChecksService</code></td><td><code>checks/checks.service.ts</code></td><td>BRL-22 to BRL-30</td></tr>
+  <tr><td>Overall verification result</td><td><code>overall()</code></td><td><code>verification/verification.rules.ts</code></td><td>TC-15, LON-F14, BRL-33</td></tr>
+  <tr><td>TOB</td><td><code>tob()</code></td><td><code>credit/credit.calc.ts</code></td><td>BRL-37</td></tr>
+  <tr><td>Limit</td><td><code>calculateLimit()</code></td><td><code>credit/credit.calc.ts</code></td><td>BRL-38, ASM-052</td></tr>
+  <tr><td>Limit adjustment</td><td><code>limitAdjustmentRange()</code>, <code>limitCeiling()</code></td><td><code>credit/credit.calc.ts</code></td><td>BRL-39</td></tr>
+  <tr><td>Instalment</td><td><code>annuity()</code></td><td><code>credit/credit.calc.ts</code></td><td>BRL-41, ASM-051</td></tr>
+  <tr><td>Risk band</td><td><code>riskBand()</code></td><td><code>credit/credit.calc.ts</code></td><td>BRL-43</td></tr>
+  <tr><td>Approval tier</td><td><code>tierFor()</code></td><td><code>credit/credit.calc.ts</code></td><td>BRL-45</td></tr>
+  <tr><td>Send to approval / reject in credit</td><td><code>sendToApproval()</code>, <code>reject()</code></td><td><code>credit/credit.service.ts</code></td><td>BRL-44/45/46</td></tr>
+  <tr><td>Approver decision</td><td><code>decide()</code>, <code>assertMayDecide()</code></td><td><code>approval/approval.service.ts</code></td><td>TC-16, LON-F19/F20, BRL-46/47/48, SEC-04</td></tr>
+  <tr><td>Status transitions</td><td><code>assertTransition()</code></td><td><code>applications/applications.workflow.ts</code></td><td>TC-12, DEC-010</td></tr>
+  <tr><td>Submit completeness and field validation</td><td><code>completeness()</code>, <code>validateFields()</code></td><td><code>applications/applications.rules.ts</code></td><td>BRL-16, BRL-18</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="obs">11. Observations and limitations</h2>
+<div class="callout">
+  <strong>Parameter-driven</strong>
+  All thresholds come from parameters, so a change to <code>DSR_PERCENT</code> or <code>TIER1_MAX</code> alters outcomes with no code change. Each credit assessment stores a parameter snapshot, so existing cases are not recalculated.
+</div>
+<div class="callout warn">
+  <strong>No automatic rejection in the credit stage</strong>
+  <code>openCredit()</code> records TOB FAIL or a zero limit but does not reject. The application waits for the Credit Analyst, who must choose to reject. Sending to approval is blocked while the blockers exist.
+</div>
+<div class="callout warn">
+  <strong>Risk band is informational</strong>
+  <code>riskBand()</code> output is stored and displayed but is not used as a gate. A Band D applicant with a received score is not blocked by the code reviewed. If policy requires a cut-off, it would need to be added as a blocker in <code>CreditService.view()</code>.
+</div>
+<div class="callout warn">
+  <strong>Tier follows the structure amount</strong>
+  Because the tier is derived from the structure amount (which the analyst can lower), the approval tier can be reduced by changing the structure. This may or may not match the intended control; confirm with the business.
+</div>
+<div class="callout warn">
+  <strong>Scoring is a mock</strong>
+  The score is derived from the national ID digits and is not a real credit score. Production use needs a real scoring adapter behind the same <code>ScoringPort</code>.
+</div>
+<p><b>Not covered in this report:</b> the simulation, offers, letters, disbursement and recontest modules, and the frontend. They were not reviewed in detail and may hold additional rules.</p>
+
+<footer>Made with IBM Bob</footer>
+</div>
+</body>
+</html>

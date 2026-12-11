@@ -1,0 +1,124 @@
+{
+  "_notice": "SYNTHETIC DEMO DATA ONLY. All names are fictional role placeholders and all e-mail addresses use the reserved example.com domain. Password hashes are generated dynamically on seed.",
+  "users": [
+    { "email": "alice.requester@example.com", "fullName": "Alice Requester", "role": "REQUESTER" },
+    { "email": "rina.requester@example.com", "fullName": "Rina Requester", "role": "REQUESTER" },
+    { "email": "andi.agent@example.com", "fullName": "Andi Agent", "role": "AGENT" },
+    { "email": "ayu.agent@example.com", "fullName": "Ayu Agent", "role": "AGENT" },
+    { "email": "sari.supervisor@example.com", "fullName": "Sari Supervisor", "role": "SUPERVISOR" },
+    { "email": "adam.admin@example.com", "fullName": "Adam Admin", "role": "ADMIN" }
+  ],
+  "categories": [
+    { "code": "HARDWARE", "name": "Hardware", "description": "Laptops, desktops, monitors and docking stations", "defaultPriority": "MEDIUM", "slaHours": 24 },
+    { "code": "SOFTWARE", "name": "Software & Applications", "description": "Installation, licences and application errors", "defaultPriority": "MEDIUM", "slaHours": 48 },
+    { "code": "NETWORK", "name": "Network & VPN", "description": "Wi-Fi, LAN and remote access", "defaultPriority": "HIGH", "slaHours": 8 },
+    { "code": "ACCESS", "name": "Accounts & Access", "description": "Passwords, permissions and shared resources", "defaultPriority": "HIGH", "slaHours": 4 },
+    { "code": "PERIPHERALS", "name": "Printers & Peripherals", "description": "Printers, scanners, keyboards and mice", "defaultPriority": "LOW", "slaHours": 72 }
+  ],
+  "parameters": {
+    "AUTO_ASSIGN_ENABLED": "false",
+    "MAX_OPEN_TICKETS_PER_AGENT": "5",
+    "REOPEN_WINDOW_DAYS": "7"
+  },
+  "tickets": [
+    {
+      "title": "Laptop battery drains within an hour",
+      "description": "The battery of my laptop goes from full to empty in about one hour, even with only a browser open.",
+      "category": "HARDWARE", "priority": "HIGH", "requester": "alice.requester@example.com", "createdHoursAgo": 120,
+      "steps": [
+        { "action": "assign", "by": "sari.supervisor@example.com", "to": "andi.agent@example.com" },
+        { "action": "transition", "by": "andi.agent@example.com", "to": "IN_PROGRESS" },
+        { "action": "comment", "by": "andi.agent@example.com", "body": "Battery health report shows 41% capacity. Ordering a replacement." },
+        { "action": "transition", "by": "andi.agent@example.com", "to": "RESOLVED", "remarks": "Battery replaced under warranty.", "afterHours": 20 },
+        { "action": "transition", "by": "alice.requester@example.com", "to": "CLOSED" }
+      ]
+    },
+    {
+      "title": "Cannot connect to office VPN from home",
+      "description": "The VPN client reports a certificate error since this morning. Colleagues on the same team have the same issue.",
+      "category": "NETWORK", "priority": "CRITICAL", "requester": "alice.requester@example.com", "createdHoursAgo": 30,
+      "steps": [
+        { "action": "assign", "by": "sari.supervisor@example.com", "to": "andi.agent@example.com" },
+        { "action": "transition", "by": "andi.agent@example.com", "to": "IN_PROGRESS" },
+        { "action": "transition", "by": "andi.agent@example.com", "to": "ON_HOLD", "remarks": "Waiting for the network team to renew the gateway certificate." }
+      ]
+    },
+    {
+      "title": "Request access to shared project drive",
+      "description": "Please grant read and write access to the shared drive used by the onboarding project team.",
+      "category": "ACCESS", "priority": "MEDIUM", "requester": "rina.requester@example.com", "createdHoursAgo": 20,
+      "steps": [
+        { "action": "assign", "by": "sari.supervisor@example.com", "to": "ayu.agent@example.com" },
+        { "action": "transition", "by": "ayu.agent@example.com", "to": "IN_PROGRESS" },
+        { "action": "comment", "by": "ayu.agent@example.com", "body": "Access request sent to the drive owner for approval." }
+      ]
+    },
+    {
+      "title": "Printer on the third floor jams on every job",
+      "description": "The shared printer near the pantry jams on every print job, both single and double sided.",
+      "category": "PERIPHERALS", "requester": "rina.requester@example.com", "createdHoursAgo": 50,
+      "steps": []
+    },
+    {
+      "title": "Email client crashes when opening calendar",
+      "description": "The desktop email client closes immediately whenever I switch to the calendar view.",
+      "category": "SOFTWARE", "priority": "MEDIUM", "requester": "alice.requester@example.com", "createdHoursAgo": 10,
+      "steps": []
+    },
+    {
+      "title": "Second monitor for hot desk",
+      "description": "Requesting a second monitor for hot desk 4B to support side-by-side document review.",
+      "category": "HARDWARE", "priority": "LOW", "requester": "rina.requester@example.com", "createdHoursAgo": 6,
+      "steps": []
+    },
+    {
+      "title": "Install unlisted data visualisation tool",
+      "description": "Please install the latest version of a desktop data visualisation tool that I downloaded from the vendor site.",
+      "category": "SOFTWARE", "priority": "LOW", "requester": "alice.requester@example.com", "createdHoursAgo": 96,
+      "steps": [
+        { "action": "transition", "by": "sari.supervisor@example.com", "to": "REJECTED", "remarks": "Tool is not on the approved software list. Please raise a software evaluation request first." }
+      ]
+    },
+    {
+      "title": "Password reset link has expired",
+      "description": "The self-service password reset link I received has expired before I could use it.",
+      "category": "ACCESS", "priority": "HIGH", "requester": "alice.requester@example.com", "createdHoursAgo": 48,
+      "steps": [
+        { "action": "assign", "by": "sari.supervisor@example.com", "to": "ayu.agent@example.com" },
+        { "action": "transition", "by": "ayu.agent@example.com", "to": "IN_PROGRESS" },
+        { "action": "transition", "by": "ayu.agent@example.com", "to": "RESOLVED", "remarks": "Issued a new reset link and verified login together with the user." }
+      ]
+    },
+    {
+      "title": "Wi-Fi drops in meeting room B",
+      "description": "Laptops lose the Wi-Fi connection every few minutes in meeting room B on the second floor.",
+      "category": "NETWORK", "priority": "HIGH", "requester": "rina.requester@example.com", "createdHoursAgo": 26,
+      "steps": [
+        { "action": "assign", "by": "sari.supervisor@example.com", "to": "ayu.agent@example.com" }
+      ]
+    },
+    {
+      "title": "Keyboard keys sticking",
+      "description": "Several keys on my keyboard stick and repeat characters while typing.",
+      "category": "PERIPHERALS", "priority": "MEDIUM", "requester": "rina.requester@example.com", "createdHoursAgo": 100,
+      "steps": [
+        { "action": "assign", "by": "sari.supervisor@example.com", "to": "andi.agent@example.com" },
+        { "action": "transition", "by": "andi.agent@example.com", "to": "IN_PROGRESS" },
+        { "action": "transition", "by": "andi.agent@example.com", "to": "RESOLVED", "remarks": "Cleaned the keyboard." },
+        { "action": "transition", "by": "rina.requester@example.com", "to": "REOPENED", "remarks": "The problem came back after two days.", "afterHours": 48 }
+      ]
+    },
+    {
+      "title": "Spreadsheet macro error after update",
+      "description": "After last night's office suite update, the monthly report macro fails with a runtime error on line 12.",
+      "category": "SOFTWARE", "priority": "CRITICAL", "requester": "alice.requester@example.com", "createdHoursAgo": 3,
+      "steps": []
+    },
+    {
+      "title": "Badge does not open the lab door",
+      "description": "My access badge works at the main entrance but not at the hardware lab door.",
+      "category": "ACCESS", "priority": "MEDIUM", "requester": "rina.requester@example.com", "createdHoursAgo": 4,
+      "steps": []
+    }
+  ]
+}

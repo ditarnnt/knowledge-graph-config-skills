@@ -1,0 +1,13 @@
+# Client branding for a demo. Edit this file, then run:
+#   python3 tools/set_client.py knowledge/generated/<app>
+# Templates, examples and playbook stay neutral ("[Client]"); only the generated output is branded.
+
+# Text that replaces the placeholder in documents (docx, xlsx, md, html).
+client_name: "[Client]"
+
+# Optional logo image (png/jpg). Leave empty to keep the neutral "[Client] Logo" placeholder.
+# The path is relative to the workspace root, e.g. knowledge/client-logo.png
+logo: ""
+
+# Placeholder currently used in the files (do not change unless you changed the template).
+placeholder: "[Client]"

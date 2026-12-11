@@ -1,0 +1,404 @@
+{
+  "_notice": "SYNTHETIC DEMO DATA ONLY. All names and IDs are fictional test placeholders. Password hashes are generated dynamically on seed.",
+  "users": [
+    {
+      "userId": "sales.01",
+      "fullName": "Sari Sales",
+      "role": "SALES_OFFICER",
+      "approverTier": null,
+      "email": "sales.01@example.com"
+    },
+    {
+      "userId": "sales.02",
+      "fullName": "Santi Sales",
+      "role": "SALES_OFFICER",
+      "approverTier": null,
+      "email": "sales.02@example.com"
+    },
+    {
+      "userId": "supv.001",
+      "fullName": "Sinta Supervisor",
+      "role": "SALES_SUPERVISOR",
+      "approverTier": null,
+      "email": "supv.001@example.com"
+    },
+    {
+      "userId": "supv.002",
+      "fullName": "Sigit Supervisor",
+      "role": "SALES_SUPERVISOR",
+      "approverTier": null,
+      "email": "supv.002@example.com"
+    },
+    {
+      "userId": "edd.001",
+      "fullName": "Endah EDD",
+      "role": "EDD_OFFICER",
+      "approverTier": null,
+      "email": "edd.001@example.com"
+    },
+    {
+      "userId": "edd.002",
+      "fullName": "Eko EDD",
+      "role": "EDD_OFFICER",
+      "approverTier": null,
+      "email": "edd.002@example.com"
+    },
+    {
+      "userId": "verif.01",
+      "fullName": "Vina Verifier",
+      "role": "VERIFICATION_OFFICER",
+      "approverTier": null,
+      "email": "verif.01@example.com"
+    },
+    {
+      "userId": "verif.02",
+      "fullName": "Vito Verifier",
+      "role": "VERIFICATION_OFFICER",
+      "approverTier": null,
+      "email": "verif.02@example.com"
+    },
+    {
+      "userId": "credit.01",
+      "fullName": "Citra Credit",
+      "role": "CREDIT_ANALYST",
+      "approverTier": null,
+      "email": "credit.01@example.com"
+    },
+    {
+      "userId": "credit.02",
+      "fullName": "Candra Credit",
+      "role": "CREDIT_ANALYST",
+      "approverTier": null,
+      "email": "credit.02@example.com"
+    },
+    {
+      "userId": "approver.t1",
+      "fullName": "Aldi Approver Tier 1",
+      "role": "APPROVER",
+      "approverTier": 1,
+      "email": "approver.t1@example.com"
+    },
+    {
+      "userId": "approver.t2",
+      "fullName": "Anita Approver Tier 2",
+      "role": "APPROVER",
+      "approverTier": 2,
+      "email": "approver.t2@example.com"
+    },
+    {
+      "userId": "approver.t3",
+      "fullName": "Arif Approver Tier 3",
+      "role": "APPROVER",
+      "approverTier": 3,
+      "email": "approver.t3@example.com"
+    },
+    {
+      "userId": "letter.off1",
+      "fullName": "Lani Letter Officer",
+      "role": "LETTER_OFFICER",
+      "approverTier": null,
+      "email": "letter.off1@example.com"
+    },
+    {
+      "userId": "letter.off2",
+      "fullName": "Lutfi Letter Officer",
+      "role": "LETTER_OFFICER",
+      "approverTier": null,
+      "email": "letter.off2@example.com"
+    },
+    {
+      "userId": "letter.tl01",
+      "fullName": "Tari Team Leader",
+      "role": "LETTER_TEAM_LEADER",
+      "approverTier": null,
+      "email": "letter.tl01@example.com"
+    },
+    {
+      "userId": "letter.tl02",
+      "fullName": "Teguh Team Leader",
+      "role": "LETTER_TEAM_LEADER",
+      "approverTier": null,
+      "email": "letter.tl02@example.com"
+    },
+    {
+      "userId": "disb.0001",
+      "fullName": "Dewi Disbursement",
+      "role": "DISBURSEMENT_OFFICER",
+      "approverTier": null,
+      "email": "disb.0001@example.com"
+    },
+    {
+      "userId": "bizadmin",
+      "fullName": "Bima Business Admin",
+      "role": "BUSINESS_ADMIN",
+      "approverTier": null,
+      "email": "bizadmin@example.com"
+    },
+    {
+      "userId": "useradmin",
+      "fullName": "Utari User Admin",
+      "role": "USER_ADMIN",
+      "approverTier": null,
+      "email": "useradmin@example.com"
+    },
+    {
+      "userId": "monitor.01",
+      "fullName": "Mira Monitoring",
+      "role": "MONITORING_USER",
+      "approverTier": null,
+      "email": "monitor.01@example.com"
+    }
+  ],
+  "leadUploads": [
+    {
+      "by": "sales.01",
+      "fileName": "leads-sample.csv",
+      "hoursAgo": 950,
+      "rows": [
+        [
+          "Yoga Pradana",
+          "3171010101300000",
+          "081234600001",
+          "PT Alfa Sejahtera"
+        ],
+        [
+          "Nina Safitri",
+          "3171010101300100",
+          "081234600002",
+          "PT Beta Mulia"
+        ],
+        [
+          "Oscar Putra",
+          "3171010101300200",
+          "081234600003",
+          "PT Gamma Raya"
+        ],
+        [
+          "Putri Ayu",
+          "3171010101300300",
+          "081234600004",
+          "PT Delta Abadi"
+        ],
+        [
+          "Wawan Setiawan",
+          "31710101013004",
+          "0812",
+          "PT Epsilon"
+        ]
+      ]
+    }
+  ],
+  "applications": [
+    {
+      "key": "A1",
+      "owner": "sales.01",
+      "createdHoursAgo": 900,
+      "upTo": "DISBURSED",
+      "name": "Budi Santoso",
+      "nationalId": "3171010101172000",
+      "dob": "1988-05-10",
+      "phone": "081234500001",
+      "email": "budi.santoso@example.com",
+      "address": "Jl. Melati No. 10, Jakarta Selatan",
+      "npwp": "123456789012345",
+      "employer": "PT Maju Bersama",
+      "position": "Staff Finance",
+      "employmentStart": "2016-03-01",
+      "income": 14000000,
+      "obligations": 1000000,
+      "amount": 20000000,
+      "tenor": 24,
+      "purpose": "EDUCATION"
+    },
+    {
+      "key": "A2",
+      "owner": "sales.01",
+      "createdHoursAgo": 700,
+      "upTo": "PRE_DISB",
+      "name": "Siti Rahmawati",
+      "nationalId": "3171010101268000",
+      "dob": "1990-08-21",
+      "phone": "081234500002",
+      "email": "siti.rahmawati@example.com",
+      "address": "Jl. Kenanga No. 5, Bandung",
+      "npwp": "223456789012345",
+      "employer": "PT Cahaya Nusantara",
+      "position": "Marketing Executive",
+      "employmentStart": "2017-06-15",
+      "income": 18000000,
+      "obligations": 2000000,
+      "amount": 60000000,
+      "tenor": 36,
+      "purpose": "HOME_IMPROVEMENT"
+    },
+    {
+      "key": "A3",
+      "owner": "sales.02",
+      "createdHoursAgo": 500,
+      "upTo": "OFFER_SENT",
+      "name": "Agus Pratama",
+      "nationalId": "3171010101364000",
+      "dob": "1985-02-02",
+      "phone": "081234500003",
+      "email": "agus.pratama@example.com",
+      "address": "Jl. Anggrek No. 22, Surabaya",
+      "npwp": "323456789012345",
+      "employer": "CV Sentosa Jaya",
+      "position": "Supervisor",
+      "employmentStart": "2014-01-10",
+      "income": 45000000,
+      "obligations": 3000000,
+      "amount": 120000000,
+      "tenor": 48,
+      "purpose": "VEHICLE"
+    },
+    {
+      "key": "A4",
+      "owner": "sales.01",
+      "createdHoursAgo": 300,
+      "upTo": "APPROVAL",
+      "name": "Dewi Lestari",
+      "nationalId": "3171010101481000",
+      "dob": "1992-11-30",
+      "phone": "081234500004",
+      "email": "dewi.lestari@example.com",
+      "address": "Jl. Mawar No. 3, Yogyakarta",
+      "npwp": "423456789012345",
+      "employer": "PT Karya Mandiri",
+      "position": "Analyst",
+      "employmentStart": "2019-09-01",
+      "income": 12000000,
+      "obligations": 500000,
+      "amount": 15000000,
+      "tenor": 12,
+      "purpose": "MEDICAL"
+    },
+    {
+      "key": "A5",
+      "owner": "sales.02",
+      "createdHoursAgo": 200,
+      "upTo": "CREDIT",
+      "name": "Rudi Hartono",
+      "nationalId": "3171010101552000",
+      "dob": "1987-07-07",
+      "phone": "081234500005",
+      "email": "rudi.hartono@example.com",
+      "address": "Jl. Dahlia No. 8, Semarang",
+      "npwp": "523456789012345",
+      "employer": "PT Bumi Lestari",
+      "position": "Technician",
+      "employmentStart": "2015-04-20",
+      "income": 10000000,
+      "obligations": 1500000,
+      "amount": 30000000,
+      "tenor": 24,
+      "purpose": "WORKING_CAPITAL"
+    },
+    {
+      "key": "A6",
+      "owner": "sales.01",
+      "createdHoursAgo": 120,
+      "upTo": "VERIFICATION",
+      "name": "Maya Anggraini",
+      "nationalId": "3171010101670000",
+      "dob": "1994-01-15",
+      "phone": "081234500006",
+      "email": "maya.anggraini@example.com",
+      "address": "Jl. Flamboyan No. 12, Medan",
+      "npwp": "623456789012345",
+      "employer": "PT Sinar Terang",
+      "position": "Admin",
+      "employmentStart": "2020-02-03",
+      "income": 9000000,
+      "obligations": 0,
+      "amount": 25000000,
+      "tenor": 24,
+      "purpose": "EDUCATION"
+    },
+    {
+      "key": "A7",
+      "owner": "sales.02",
+      "createdHoursAgo": 90,
+      "upTo": "DATA_CHECK",
+      "name": "Hendra Wijaya",
+      "nationalId": "3171010101760081",
+      "dob": "1983-03-25",
+      "phone": "081234500007",
+      "email": "hendra.wijaya@example.com",
+      "address": "Jl. Cempaka No. 15, Makassar",
+      "npwp": "723456789012345",
+      "employer": "PT Global Prima",
+      "position": "Manager",
+      "employmentStart": "2010-05-05",
+      "income": 30000000,
+      "obligations": 2000000,
+      "amount": 70000000,
+      "tenor": 36,
+      "purpose": "VEHICLE"
+    },
+    {
+      "key": "A8",
+      "owner": "sales.01",
+      "createdHoursAgo": 60,
+      "upTo": "REJECTED",
+      "name": "Rina Kartika",
+      "nationalId": "3171010101845081",
+      "dob": "1991-12-12",
+      "phone": "081234500008",
+      "email": "rina.kartika@example.com",
+      "address": "Jl. Teratai No. 9, Denpasar",
+      "npwp": "823456789012345",
+      "employer": "PT Indah Karya",
+      "position": "Cashier",
+      "employmentStart": "2018-08-08",
+      "income": 8000000,
+      "obligations": 1000000,
+      "amount": 20000000,
+      "tenor": 24,
+      "purpose": "OTHER",
+      "rejectReason": "Applicant found on the blacklist"
+    },
+    {
+      "key": "A9",
+      "owner": "sales.02",
+      "createdHoursAgo": 30,
+      "upTo": "SUBMITTED",
+      "name": "Taufik Hidayat",
+      "nationalId": "3171010101966000",
+      "dob": "1989-09-19",
+      "phone": "081234500009",
+      "email": "taufik.hidayat@example.com",
+      "address": "Jl. Seruni No. 7, Palembang",
+      "npwp": "923456789012345",
+      "employer": "PT Harapan Baru",
+      "position": "Operator",
+      "employmentStart": "2017-11-11",
+      "income": 11000000,
+      "obligations": 1000000,
+      "amount": 18000000,
+      "tenor": 18,
+      "purpose": "HOME_IMPROVEMENT"
+    },
+    {
+      "key": "A10",
+      "owner": "sales.01",
+      "createdHoursAgo": 10,
+      "upTo": "DRAFT",
+      "name": "Lina Marlina",
+      "nationalId": "3171010102060000",
+      "dob": "1993-04-04",
+      "phone": "081234500010",
+      "email": "lina.marlina@example.com",
+      "address": "Jl. Kamboja No. 2, Malang",
+      "npwp": "",
+      "employer": "PT Mitra Usaha",
+      "position": "Clerk",
+      "employmentStart": "2021-01-04",
+      "income": 7000000,
+      "obligations": 0,
+      "amount": 10000000,
+      "tenor": 12,
+      "purpose": "OTHER"
+    }
+  ]
+}

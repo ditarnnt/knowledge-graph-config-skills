@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "dev-team-knowledge-graph": {
+      "command": "python3",
+      "args": ["${workspaceFolder}/tools/kg_mcp.py"],
+      "alwaysAllow": [
+        "graph_query",
+        "graph_explain",
+        "graph_path",
+        "graph_impact",
+        "graph_gaps",
+        "graph_hubs",
+        "graph_stats"
+      ]
+    }
+  }
+}
