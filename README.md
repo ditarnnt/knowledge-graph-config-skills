@@ -1,23 +1,32 @@
-# Dev Team Knowledge Graph
+# Dev Team Knowledge Graph & SDLC Accelerator
 
 > **Traceable, testable, and reusable AI-assisted delivery framework for IBM Bob.**
 
-This repository connects requirements, architecture specifications, source code, and test cases into a unified **Knowledge Graph**. Built on plain files with no database dependencies, it allows delivery teams and AI agents (IBM Bob) to verify requirement traceability, assess change impacts, detect coverage gaps, and generate full-lifecycle SDLC deliverables across 6 staged approval gates.
+This repository connects requirements, architecture specifications, source code, and test cases into a unified **Knowledge Graph**. Built entirely on plain files with no database dependencies, it allows delivery teams and AI agents (IBM Bob) to verify requirement traceability, assess change impacts, detect coverage gaps, and generate full-lifecycle SDLC deliverables across 6 staged approval gates.
 
 ---
 
 ## Table of Contents
 
 - [Overview](#overview)
-- [Key Features](#key-features)
-- [Repository Structure](#repository-structure)
-- [Prerequisites](#prerequisites)
-- [Quick Start Guide](#quick-start-guide)
+- [Architecture & Core Concepts](#architecture--core-concepts)
+  - [1. Knowledge Framework (`knowledge/`)](#1-knowledge-framework-knowledge)
+  - [2. Knowledge Graph Engine (`tools/` & `knowledge/graph/`)](#2-knowledge-graph-engine-tools--knowledgegraph)
+  - [3. Bob Custom Modes & Skills (`.bob/`)](#3-bob-custom-modes--skills-bob)
+  - [4. Reference & Sample Applications](#4-reference--sample-applications)
+- [Workflow vs. Skills: What is the Difference?](#workflow-vs-skills-what-is-the-difference)
+- [Stack-Agnostic Generation](#stack-agnostic-generation)
+- [How to Use & Prompt Guide](#how-to-use--prompt-guide)
+  - [1. Single-Prompt Fast Auto-Run (Stages 2 to 6)](#1-single-prompt-fast-auto-run-stages-2-to-6)
+  - [2. Interactive Stage-by-Stage Prompts](#2-interactive-stage-by-stage-prompts)
+  - [3. Knowledge Graph & Impact Prompts](#3-knowledge-graph--impact-prompts)
+  - [4. Client Branding / Customization Prompt](#4-client-branding--customization-prompt)
 - [Core Workflows](#core-workflows)
   - [Workflow A: Ingesting Reference Documents](#workflow-a-ingesting-reference-documents)
   - [Workflow B: Generating a New Application (6-Stage SDLC)](#workflow-b-generating-a-new-application-6-stage-sdlc)
   - [Workflow C: Querying & Impact Analysis](#workflow-c-querying--impact-analysis)
-- [ID Convention & Schema](#id-convention--schema)
+- [CLI Commands](#cli-commands)
+- [ID Convention & Traceability Schema](#id-convention--traceability-schema)
 - [Client Rebranding](#client-rebranding)
 - [CI/CD & Gap Detection](#cicd--gap-detection)
 - [Troubleshooting & FAQ](#troubleshooting--faq)
@@ -37,92 +46,168 @@ graph LR
     UT --> FT["Functional Test Scripts (TSnn-TCnnn)"]
 ```
 
-Every document and code file is scanned by lightweight Python tools to generate an interactive graph visualization (`graph.html`), a JSON graph database (`graph.json`), and markdown summaries (`wiki/`).
+Every document and code file is scanned by lightweight Python tools to generate an interactive graph visualization (`graph.html`), a JSON graph dataset (`graph.json`), and markdown summaries (`wiki/`).
 
 ---
 
-## Key Features
+## Architecture & Core Concepts
 
-- **Zero-Dependency Architecture:** All scanning and graph tools run on standard Python 3. No pip packages, external databases, or background services required.
-- **Native IBM Bob Integration:** Includes a pre-configured Model Context Protocol (MCP) server ([`.bob/mcp.json`](.bob/mcp.json)) and a custom persona ([`.bob/custom_modes.yaml`](.bob/custom_modes.yaml)) that turns Bob into a 6-role SDLC team.
-- **Deterministic 6-Stage SDLC Playbook:** Guides generation from BRD to Functional Test Scripts with human-in-the-loop sign-off at each gate (G1 to G6).
-- **Impact & Gap Analysis:** Instantly reveals downstream components affected by a requirement change and flags untested or unlinked specifications.
-- **Client-Neutral by Design:** All templates, examples, and tools use neutral placeholders (`[Client]`), ready for 1-step automated branding.
+### 1. Knowledge Framework (`knowledge/`)
+
+* **📋 `knowledge/WORKFLOW.md` (The SDLC Process):**  
+  The operating manual for Bob’s 6-stage role-based development lifecycle.
+  * **BRD** (`brd/`, Gate G1) – Business Requirements Document.
+  * **FSD** (`fsd/`, Gate G2) – Functional Specification (Features, User Stories, UI Screens).
+  * **TSD** (`tsd/`, Gate G3) – Technical Specification (APIs, Data Models, Mock Adapters).
+  * **Code** (`code/`, Gate G4) – Full-Stack Runnable Code (Backend, Frontend, Database Seed).
+  * **Unit Test** (`unit-test/`, Gate G5) – Automated test suites + Word test report.
+  * **Unit Review** (`unit-review/`, Gate G6) – Functional Test Script (`.xlsx`) & Review Findings (`RF-nnn`).
+  * *The Central Rule:* No stage is produced without an approved predecessor, ensuring 100% requirement traceability.
+
+* **🧠 `knowledge/context-history.md` (Project Memory):**  
+  A persistent chronological log of actions, architectural decisions (`DEC-nnn`), assumptions (`ASM-nnn`), open questions (`OQ-nnn`), and test execution results. Ensures that any engineer or AI assistant opening the repo immediately knows what was built, why decisions were made, and what is left open.
+
+* **📐 `knowledge/schema.md` (The Graph Ontology):**  
+  Defines the mathematical schema of how documents, code symbols, and test cases link together.
+  * **ID Families:**
+    * Business: `BR-nnn` (Business Requirement)
+    * Functional: `FR-nnn`, `US-nn` (User Story), `BRL-nn` (Business Rule), `SC-nn` (Screen)
+    * Technical: `TC-nn` (Component), `API-nnn`, `ENT-nn` (Entity), `INT-nn` (Integration)
+    * Testing: `UT-nnn` (Unit Test), `IT-nnn` (Integration Test), `TSnn-TCnnn` (Functional Test Case)
+    * Registers: `ASM-nnn` (Assumption), `OQ-nnn` (Open Question), `DEC-nnn` (Decision), `RF-nnn` (Review Finding)
+  * **Traceability Chain:** `BR` ➔ `FR/SC` ➔ `TC/API` ➔ `Code` ➔ `UT/IT` ➔ `Functional Test Case`.
+
+* **🎨 `knowledge/client.config.yaml` (Branding Configuration):**  
+  Enables 1-click rebranding (`client_name: "[Client]"`) across all generated documents and screens.
 
 ---
 
-## Repository Structure
+### 2. Knowledge Graph Engine (`tools/` & `knowledge/graph/`)
 
+* **`tools/build_graph.py`:** Scans all Word, Excel, and source code files across `examples/` and `generated/`, extracts requirement IDs and imports, and compiles the graph into `graph.json`.
+* **`tools/kg.py`:** Command-line query tool for instant impact, gap, and path analyses:
+  * `python3 tools/kg.py impact <ID>` ➔ See what breaks if a requirement changes.
+  * `python3 tools/kg.py gaps` ➔ Detect un-implemented APIs or un-tested requirements.
+  * `python3 tools/kg.py path <ID-A> <ID-B>` ➔ Trace the link route from business requirement to test case.
+* **`knowledge/graph/graph.html`:** Zero-dependency, browser-based interactive UI to visually inspect the graph, search nodes, and click through upstream/downstream connections.
+
+---
+
+### 3. Bob Custom Modes & Skills (`.bob/`)
+
+* **`.bob/custom_modes.yaml`:** Defines the **Dev Team Graph** mode. Embeds the autorun and gate-checking protocols so Bob acts as an agile team (BA, Architect, Developer, QA).
+* **`.bob/skills/` (12 Specialized AI Skills):**
+  * `poc-fast-sdlc`: Speeds up end-to-end SDLC generation and logs stage execution times.
+  * `poc-code-understanding-impact`: Answers "what breaks if we change X" using graph impact analysis.
+  * `poc-digital-backend-db`: Generates REST/gRPC backends, PostgreSQL schemas, and migrations.
+  * `poc-digital-frontend`: Builds modern web/mobile screens matching the FSD.
+  * `poc-qa-test-design` & `poc-sdlc-review`: Produces test matrices and security review checklists.
+  * `poc-noncore-golang-nextjs`: Generates Golang microservices and Next.js applications.
+  * `poc-middleware-ace-iso8583`: Enterprise banking integration (IBM ACE, IBM MQ, ISO 8583).
+* **`.bob/mcp.json`:** Exposes the graph engine tools (`graph_query`, `graph_impact`, `graph_gaps`, etc.) directly into Bob’s tool palette via the Model Context Protocol (MCP).
+
+---
+
+### 4. Reference & Sample Applications
+
+* **`knowledge/examples/help-desk/`:** The "Golden Reference" implementation (HelpDesk Lite). Bob reads this to learn the exact file formatting, test conventions, and documentation style to replicate.
+* **`knowledge/generated/loan/`:** Complete end-to-end sample application (Retail Credit Loan) demonstrating all 6 stages generated, tested, and indexed in the graph.
+
+---
+
+## Workflow vs. Skills: What is the Difference?
+
+| Aspect | **Workflow** (`knowledge/WORKFLOW.md`) | **Skills** (`.bob/skills/`) |
+| :--- | :--- | :--- |
+| **What it is** | **The Process & Governance** (The "What" & "When") | **Technical Expertise** (The "How") |
+| **Role** | The Project Manager / Quality Gatekeeper. | The Senior Domain Specialist / Developer. |
+| **Focus** | Defines the SDLC sequence (BRD ➔ FSD ➔ TSD ➔ Code ➔ Test), approval gates (G1–G6), traceability IDs, and validation rules. | Specialized technical knowledge on how to write specific stacks, protocols, tests, or impact analyses. |
+| **Example** | *"Before writing Code (Stage 4), ensure the TSD is approved and every API traces to a Functional Requirement."* | *"When writing Golang with PostgreSQL, use sqlc/GORM, write standard error handlers, and follow clean architecture."* |
+
+> **Analogy:**  
+> The **Workflow** is the *Standard Operating Procedure (SOP)* of an engineering organization.  
+> The **Skills** are the *specialized toolkits and domain playbooks* engineers use to execute tasks in that SOP.
+
+---
+
+## Stack-Agnostic Generation
+
+**The entire framework is 100% stack-agnostic.**
+
+While React and Node.js are the default demo stack in `help-desk`, the framework can generate **any technology stack** requested:
+
+1. **State the tech stack in the prompt or TSD:**
+   Specify your desired stack in the prompt:
+   > *"Generate FSD, TSD, and code for `knowledge/generated/payment-app` using **Flutter** for the mobile frontend and **Java Spring Boot with PostgreSQL** for the backend."*
+
+2. **How Bob adapts:**
+   * **In the FSD:** Screens and user flows remain conceptual (wireframe descriptions, UI states, validation rules), working for any UI framework (Flutter, Vue, Angular, React Native, Swift, Kotlin).
+   * **In the TSD:** Bob writes technical specs matching the chosen stack (e.g., Spring Boot DTOs, JPA entities, Flutter widget architectures).
+   * **In the Code:** Bob generates code in the specified language and framework, while placing standard requirement ID comments (e.g., `// LON-F10: Check credit score`) so the Knowledge Graph can trace everything.
+
+---
+
+## How to Use & Prompt Guide
+
+### 1. Single-Prompt Fast Auto-Run (Stages 2 to 6)
+
+Place your input BRD document (`.docx` or `.pdf`) inside `knowledge/generated/<app-name>/brd/`, switch to **Dev Team Graph** mode, and prompt:
+
+```text
+Create me FSD, TSD, code, unit testing, and unit review for knowledge/generated/<app-name> for [Client/Bank Name].
 ```
-.
-├── .bob/                             <- IBM Bob configuration
-│   ├── custom_modes.yaml             <- "Dev Team Graph" custom agent mode
-│   ├── mcp.json                      <- Local MCP server registration
-│   └── rules/knowledge-graph.md      <- Auto-enforced Bob knowledge graph rules
-├── .github/workflows/
-│   └── knowledge-graph.yml           <- Automated CI build & coverage gap check
-├── knowledge/
-│   ├── README.md                     <- Knowledge folder documentation
-│   ├── WORKFLOW.md                   <- Summary of the 6-stage role/gate workflow
-│   ├── schema.md                     <- Graph schema, node/edge types & ID rules
-│   ├── client.config.yaml            <- Client branding configuration
-│   ├── context-history.md            <- Append-only project activity log
-│   ├── playbook/                     <- Role-Based SDLC Process Playbook (.docx)
-│   ├── templates/                    <- Blank templates (FSD, TSD, Unit Test, Test Script)
-│   ├── examples/<app>/               <- Reference applications (e.g. help-desk)
-│   ├── generated/<new-app>/          <- Generated application artifacts (e.g. loan)
-│   └── graph/                        <- Generated graph outputs
-│       ├── graph.html                <- Interactive browser visualization
-│       ├── graph.json                <- Graph data (nodes & edges)
-│       ├── graph.md                  <- Markdown graph report
-│       ├── gaps.baseline.json        <- Baseline of accepted gaps
-│       └── wiki/                     <- Auto-generated application overviews
-├── presentations/                    <- Partner briefing & exploration pitch decks (.pptx)
-└── tools/                            <- Core Python utilities (standard library only)
-    ├── build_graph.py                <- Scans files and builds the knowledge graph
-    ├── kg.py                         <- CLI tool for query, explain, path, impact, gaps
-    ├── kg_mcp.py                     <- FastMCP / stdio server for IBM Bob integration
-    ├── office_text.py                <- Text & table extraction for .docx and .xlsx
-    ├── set_client.py                 <- Automated client branding tool
-    └── graph_template.html           <- D3.js visualization template
-```
+
+*(Bob will automatically run stages 2 to 6, write runnable code, run tests, and index the Knowledge Graph.)*
 
 ---
 
-## Prerequisites
+### 2. Interactive Stage-by-Stage Prompts
 
-- **Python:** Version 3.10 or higher.
-- **Git:** Version 2.30 or higher.
-- **IBM Bob:** Latest desktop client.
-- **No external Python libraries needed** (pure Python standard library).
+* **Stage 2 (Generate FSD from BRD):**
+  ```text
+  Please act as BA / Scrum Master and generate the FSD for app "<app-name>" from the BRD in knowledge/generated/<app-name>/brd/ using the official template.
+  ```
+* **Stage 3 (Generate TSD from FSD):**
+  ```text
+  I approve the FSD. Please act as System Analyst and generate the TSD for app "<app-name>" using the official template.
+  ```
+* **Stage 4 (Generate Code from TSD):**
+  ```text
+  I approve the TSD. Please act as Software Developer and implement the full runnable application under knowledge/generated/<app-name>/code/ using [Your Tech Stack].
+  ```
+* **Stage 5 (Generate Unit Tests):**
+  ```text
+  Please generate and run the unit & integration tests, then generate the Unit Test Word document for app "<app-name>".
+  ```
+* **Stage 6 (Generate Functional Test Script):**
+  ```text
+  Please generate the Functional Test Script (Excel) and RTM for app "<app-name>".
+  ```
 
 ---
 
-## Quick Start Guide
+### 3. Knowledge Graph & Impact Prompts
 
-### 1. Clone the Repository
+* **Impact Analysis:**
+  ```text
+  What is the upstream and downstream impact if requirement LON-F10 changes in app "<app-name>"?
+  ```
+* **Traceability Query:**
+  ```text
+  Show me which code files, APIs, and unit tests trace back to business requirement BR-001.
+  ```
+* **Coverage Gap Check:**
+  ```text
+  Run a gap analysis on the knowledge graph to see if any requirements or APIs are untested.
+  ```
 
-```bash
-git clone <repository-url>
-cd knowledge_graph
-```
+---
 
-### 2. Open in IBM Bob
+### 4. Client Branding / Customization Prompt
 
-1. Launch IBM Bob.
-2. Select **Open Folder** and choose the root directory of this repository.
-3. Bob will automatically discover:
-   - The **Dev Team Graph** mode ([`.bob/custom_modes.yaml`](.bob/custom_modes.yaml)).
-   - The **dev-team-knowledge-graph** MCP tools ([`.bob/mcp.json`](.bob/mcp.json)).
-   - The **Knowledge Graph Rules** ([`.bob/rules/knowledge-graph.md`](.bob/rules/knowledge-graph.md)).
-
-### 3. Verify the Setup
-
-Rebuild the graph and inspect the visualization:
-
-```bash
-python3 tools/build_graph.py
-open knowledge/graph/graph.html
+To brand generated documents with your organization name:
+```text
+Please set the client branding name to "[Organization Name]" in knowledge/client.config.yaml and apply it to knowledge/generated/<app-name>.
 ```
 
 ---
@@ -205,7 +290,7 @@ In any Bob conversation, you can ask natural language questions:
 
 ---
 
-## ID Convention & Schema
+## ID Convention & Traceability Schema
 
 The graph scanner links artifacts using standardized ID patterns:
 
@@ -240,8 +325,6 @@ Templates, examples, and documentation use client-neutral placeholders (`[Client
    ```bash
    python3 tools/build_graph.py
    ```
-
-*Note: Templates and examples remain neutral so they can be reused for other clients.*
 
 ---
 
